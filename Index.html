@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CAP 407 Log" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>UK CAA CAP 407 Pilot Logbook</title>
+  <style id="dynamic-page-style">
+    @page { size: legal landscape; margin: 6mm; }
+  </style>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #0f172a;
+      --accent: #2563eb;
+      --border: #cbd5e1;
+      --text: #1e293b;
+      --muted: #64748b;
+      --warn: #d97706;
+      --danger: #dc2626;
+    }
+
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 80px; }
+
+    /* Top App Bar */
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    }
+    header h1 { margin: 0; font-size: 1.1rem; letter-spacing: 0.3px; }
+    .header-actions { display: flex; gap: 8px; }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-secondary { background: rgba(255,255,255,0.15); color: #fff; }
+    .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+
+    .container { max-width: 900px; margin: 0 auto; padding: 14px; }
+
+    /* Dashboard Summary */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: var(--card);
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .stat-label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .stat-value { font-size: 1.15rem; font-weight: 800; color: var(--primary); margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+    /* Flight Cards */
+    .flight-list { display: flex; flex-direction: column; gap: 10px; }
+    .flight-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+    }
+    .flight-route { font-weight: 700; font-size: 1rem; display: flex; align-items: center; gap: 6px; }
+    .flight-meta { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+    .flight-hours { font-weight: 800; font-size: 1.1rem; font-variant-numeric: tabular-nums; text-align: right; }
+    .flight-subhours { font-size: 0.72rem; color: var(--muted); font-weight: 600; text-align: right; }
+    .badge-lock { background: #fef3c7; color: var(--warn); font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 50;
+      overflow-y: auto;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: block; }
+    .modal {
+      background: var(--card);
+      max-width: 680px;
+      margin: 20px auto;
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 14px; }
+    .modal-header h2 { margin: 0; font-size: 1.1rem; }
+
+    .form-section-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin: 14px 0 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .calc-pill {
+      background: #eff6ff;
+      color: var(--accent);
+      border: 1px solid #bfdbfe;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: none;
+    }
+    .quick-pills { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .quick-pills button { padding: 4px 9px; font-size: 0.75rem; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .form-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    label { display: flex; flex-direction: column; font-size: 0.78rem; font-weight: 600; color: var(--muted); gap: 4px; }
+    input[type="text"], input[type="date"], select {
+      padding: 9px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.95rem;
+      color: var(--text);
+      width: 100%;
+      background: #fff;
+    }
+    input.hhmm { font-variant-numeric: tabular-nums; text-align: center; font-weight: 600; }
+    input:disabled, select:disabled { background: #f8fafc; color: #94a3b8; }
+    .checkbox-row { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; color: var(--text); }
+
+    /* Print Layout (Classic CAP 407 Double-Page Spread on Landscape Sheet) */
+    #print-area { display: none; }
+
+    @media print {
+      body { background: #fff; padding: 0; margin: 0; }
+      header, .container, .modal-backdrop { display: none !important; }
+      #print-area { display: block !important; color: #000; }
+
+      .cap-page { page-break-after: always; width: 100%; }
+      .cap-page:last-child { page-break-after: auto; }
+      .cap-top-bar {
+        display: flex;
+        justify-content: space-between;
+        font-size: 8.5pt;
+        margin-bottom: 3px;
+        font-weight: bold;
+      }
+      table.cap-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        font-size: 7.4pt;
+      }
+      table.cap-table th, table.cap-table td {
+        border: 0.6pt solid #000;
+        padding: 1.5px 2px;
+        text-align: center;
+        height: 16.5px;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      table.cap-table th {
+        background: #f2f2f2 !important;
+        -webkit-print-color-adjust: exact;
+        font-size: 6.4pt;
+        line-height: 1.15;
+      }
+      body.paper-letter table.cap-table { font-size: 6.6pt; }
+      body.paper-letter table.cap-table th { font-size: 5.8pt; }
+
+      table.cap-table td.left { text-align: left; padding-left: 3px; }
+      table.cap-table td.right { text-align: right; padding-right: 4px; font-weight: bold; }
+      .bf-row td { background: #fafafa !important; -webkit-print-color-adjust: exact; font-weight: bold; }
+      .cf-row td { background: #efefef !important; -webkit-print-color-adjust: exact; font-weight: bold; border-top: 1.2pt solid #000; border-bottom: 1.4pt solid #000; }
+      .split-col { border-right: 1.6pt solid #000 !important; }
+      .dashed-col { border-right: 0.8pt dashed #000 !important; }
+      .cap-footer { margin-top: 5px; font-size: 7.8pt; display: flex; justify-content: space-between; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>CAP 407 Logbook</h1>
+  <div class="header-actions">
+    <button class="btn-secondary" onclick="openSettings()">Pilot &amp; B/F</button>
+    <button class="btn-secondary" onclick="printCAP407()">Print CAP 407</button>
+    <button class="btn-primary" onclick="openFlightModal()">+ Flight</button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="summary-grid">
+    <div class="stat-card">
+      <div class="stat-label">Grand Total</div>
+      <div class="stat-value" id="stat-total">0:00</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Day Flying</div>
+      <div class="stat-value" id="stat-day">0:00</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Night Flying</div>
+      <div class="stat-value" id="stat-night">0:00</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Instrument</div>
+      <div class="stat-value" id="stat-ifr">0:00</div>
+    </div>
+  </div>
+
+  <div class="flight-list" id="flight-list"></div>
+</div>
+
+<!-- Autocomplete Datalists populated from logged flight history -->
+<datalist id="dl-types"></datalist>
+<datalist id="dl-regs"></datalist>
+<datalist id="dl-capacities"></datalist>
+<datalist id="dl-airports"></datalist>
+
+<!-- Flight Entry / Edit Modal -->
+<div class="modal-backdrop" id="flight-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title">New Flight</h2>
+      <button class="btn-outline" onclick="closeFlightModal()">Cancel</button>
+    </div>
+
+    <div id="lock-banner" style="display:none; background:#fef3c7; color:#92400e; padding:8px; border-radius:6px; font-size:0.8rem; margin-bottom:10px;">
+      This entry is locked for CAA integrity. Uncheck "Lock Flight Entry" at the bottom to edit.
+    </div>
+
+    <form id="flight-form" onsubmit="saveFlight(event)">
+      <input type="hidden" id="f-id" />
+
+      <div class="form-section-title">1. Date, Aircraft &amp; Crew</div>
+      <div class="form-grid">
+        <label>Date <input type="date" id="f-date" required /></label>
+        <label>Registration
+          <input type="text" id="f-reg" list="dl-regs" placeholder="9Y-TJA" oninput="onRegistrationInput(this.value)" required />
+        </label>
+        <label>Aircraft Type
+          <input type="text" id="f-type" list="dl-types" placeholder="B738" required />
+        </label>
+        <label>Commander
+          <input type="text" id="f-commander" value="SELF" required />
+        </label>
+      </div>
+      <label style="margin-top:8px;">Holder's Operating Capacity
+        <input type="text" id="f-capacity" list="dl-capacities" placeholder="P1 / PIC / P2 / PUT" value="P1" oninput="recalcFromTimes()" />
+      </label>
+
+      <div class="form-section-title">
+        <span>2. Journey or Nature of Flight</span>
+        <span class="calc-pill" id="block-duration-badge">Block: 0:00</span>
+      </div>
+      <div class="form-grid-3">
+        <label>From (Dep) <input type="text" id="f-from" list="dl-airports" placeholder="TTPP" required /></label>
+        <label>Times (Dep–Arr) <input type="text" id="f-times" placeholder="12:00-13:45" oninput="recalcFromTimes()" onblur="formatTimesRange(this)" /></label>
+        <label>To (Arr) <input type="text" id="f-to" list="dl-airports" placeholder="TBPB" required /></label>
+      </div>
+
+      <div class="form-section-title">3. Day Flying (HH:MM)</div>
+      <div class="form-grid-3">
+        <label>Pilot-in-Command (P1) <input type="text" class="hhmm" id="f-dayP1" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+        <label>Co-Pilot (P2) <input type="text" class="hhmm" id="f-dayP2" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+        <label>Dual <input type="text" class="hhmm" id="f-dayDual" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+      </div>
+
+      <div class="form-section-title">4. Night Flying (HH:MM — auto-deducts from Day)</div>
+      <div class="quick-pills" id="night-pills">
+        <button type="button" class="btn-outline" onclick="setAllNight()">All Night</button>
+        <button type="button" class="btn-outline" onclick="setAllDay()">All Day</button>
+      </div>
+      <div class="form-grid-3">
+        <label>Pilot-in-Command (P1) <input type="text" class="hhmm" id="f-ngtP1" placeholder="0:00" oninput="balanceDayFromNight('P1')" onblur="normalizeInput(this)" /></label>
+        <label>Co-Pilot (P2) <input type="text" class="hhmm" id="f-ngtP2" placeholder="0:00" oninput="balanceDayFromNight('P2')" onblur="normalizeInput(this)" /></label>
+        <label>Dual <input type="text" class="hhmm" id="f-ngtDual" placeholder="0:00" oninput="balanceDayFromNight('Dual')" onblur="normalizeInput(this)" /></label>
+      </div>
+
+      <div class="form-section-title">5. Instrument, Specialist &amp; Other Flying (HH:MM)</div>
+      <div class="form-grid-3">
+        <label>Instrument Flying <input type="text" class="hhmm" id="f-ifr" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+        <label>SPO / F/Nav / F/Eng / RTO <input type="text" class="hhmm" id="f-spo" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+        <label>Any Other Flying <input type="text" class="hhmm" id="f-other" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+      </div>
+
+      <div class="form-section-title">6. Remarks / Certification</div>
+      <label>Remarks / Certification <input type="text" id="f-remarks" placeholder="ILS RWY 09, Line Check, etc." /></label>
+
+      <div style="margin-top:14px; padding-top:10px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+        <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="f-locked" onchange="toggleFormLock()" /> Lock Flight Entry</label>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn-danger" id="btn-delete" style="display:none;" onclick="deleteFlight()">Delete</button>
+          <button type="submit" class="btn-primary">Save Flight</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Pilot Details, Print Size, Opening Brought Forward & Backup Modal -->
+<div class="modal-backdrop" id="settings-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Pilot Details, Print Size &amp; B/F</h2>
+      <button class="btn-outline" onclick="closeSettings()">Close</button>
+    </div>
+
+    <div class="form-section-title" style="margin-top:0;">Pilot Licence &amp; Print Paper Size</div>
+    <div class="form-grid">
+      <label>Pilot Full Name <input type="text" id="s-name" placeholder="D. ARMSTRONG" /></label>
+      <label>Licence Number <input type="text" id="s-lic" placeholder="ATPL 000000" /></label>
+    </div>
+    <label style="margin-top:10px;">Print Paper Size (Landscape / Panorama)
+      <select id="s-paper">
+        <option value="legal">US Legal Landscape (14" &times; 8.5" &mdash; 18 rows/page)</option>
+        <option value="a4">A4 Landscape (297 &times; 210 mm &mdash; 16 rows/page)</option>
+        <option value="letter">US Letter Landscape (11" &times; 8.5" &mdash; 18 rows/page)</option>
+      </select>
+    </label>
+
+    <div class="form-section-title">Opening Hours Brought Forward (HH:MM)</div>
+    <div style="font-size:0.75rem; color:var(--muted); margin-bottom:8px;">
+      Enter existing totals from your previous logbook. These appear on Page 1 ("Totals brought forward") and add into all running totals.
+    </div>
+
+    <div class="form-grid-3">
+      <label>Day P1 <input type="text" class="hhmm" id="bf-dayP1" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+      <label>Day P2 <input type="text" class="hhmm" id="bf-dayP2" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+      <label>Day Dual <input type="text" class="hhmm" id="bf-dayDual" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+      <label>Night P1 <input type="text" class="hhmm" id="bf-ngtP1" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+      <label>Night P2 <input type="text" class="hhmm" id="bf-ngtP2" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+      <label>Night Dual <input type="text" class="hhmm" id="bf-ngtDual" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+      <label>Instrument <input type="text" class="hhmm" id="bf-ifr" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+      <label>SPO / F/Nav / RTO <input type="text" class="hhmm" id="bf-spo" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+      <label>Any Other Flying <input type="text" class="hhmm" id="bf-other" placeholder="0:00" onblur="normalizeInput(this)" /></label>
+    </div>
+
+    <button class="btn-primary" style="margin-top:14px; width:100%;" onclick="saveSettings()">Save Settings &amp; Brought Forward</button>
+
+    <div class="form-section-title" style="margin-top:20px;">Data Backup (JSON)</div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn-outline" style="flex:1;" onclick="exportJSON()">Export Backup</button>
+      <label class="btn-outline" style="flex:1; text-align:center; cursor:pointer; justify-content:center;">
+        Import Backup
+        <input type="file" accept=".json" style="display:none;" onchange="importJSON(event)" />
+      </label>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden Print Container -->
+<div id="print-area"></div>
+
+<script>
+  const STORAGE_KEY = 'cap407_hhmm_flights_v1';
+  const PILOT_KEY = 'cap407_pilot_v1';
+  const BF_KEY = 'cap407_opening_bf_v1';
+
+  const defaultBF = { dP1: 0, dP2: 0, dDual: 0, nP1: 0, nP2: 0, nDual: 0, ifr: 0, spo: 0, other: 0 };
+
+  let flights = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  let pilot = {
+    name: 'PILOT NAME',
+    lic: 'LICENCE NO.',
+    paper: 'legal',
+    ...JSON.parse(localStorage.getItem(PILOT_KEY) || '{}')
+  };
+  let openingBF = { ...defaultBF, ...JSON.parse(localStorage.getItem(BF_KEY) || '{}') };
+
+  let regLookup = {};
+  let currentBlockMins = 0;
+
+  function refreshAutocomplete() {
+    const types = new Set();
+    const regs = new Set();
+    const capacities = new Set(['P1', 'PIC', 'P2', 'PUT']);
+    const airports = new Set();
+    regLookup = {};
+
+    const chronological = [...flights].sort((a, b) => a.date.localeCompare(b.date));
+    chronological.forEach(f => {
+      if (f.type) types.add(f.type);
+      if (f.reg) {
+        regs.add(f.reg);
+        regLookup[f.reg.toUpperCase()] = {
+          type: f.type || '',
+          capacity: f.capacity || 'P1'
+        };
+      }
+      if (f.capacity) capacities.add(f.capacity);
+      if (f.from) airports.add(f.from);
+      if (f.to) airports.add(f.to);
+    });
+
+    const fillList = (id, items) => {
+      document.getElementById(id).innerHTML = [...items].sort().map(v => `<option value="${esc(v)}"></option>`).join('');
+    };
+    fillList('dl-types', types);
+    fillList('dl-regs', regs);
+    fillList('dl-capacities', capacities);
+    fillList('dl-airports', airports);
+  }
+
+  function onRegistrationInput(val) {
+    const key = String(val || '').trim().toUpperCase();
+    const match = regLookup[key];
+    if (match) {
+      if (match.type) document.getElementById('f-type').value = match.type;
+      if (match.capacity) {
+        document.getElementById('f-capacity').value = match.capacity;
+        recalcFromTimes();
+      }
+    }
+  }
+
+  // Parse "12:00-13:45" or "1200-1345" or "12:00 - 13:45" -> { depMins, arrMins, durationMins, formatted }
+  function parseTimesRange(raw) {
+    const cleaned = String(raw || '').trim();
+    const m = cleaned.match(/^(\d{1,2}):?(\d{2})\s*[-–to]+\s*(\d{1,2}):?(\d{2})$/i);
+    if (!m) return null;
+    const h1 = parseInt(m[1], 10), min1 = parseInt(m[2], 10);
+    const h2 = parseInt(m[3], 10), min2 = parseInt(m[4], 10);
+    if (h1 > 23 || min1 > 59 || h2 > 23 || min2 > 59) return null;
+
+    const dep = h1 * 60 + min1;
+    const arr = h2 * 60 + min2;
+    let dur = arr - dep;
+    if (dur < 0) dur += 24 * 60; // Midnight UTC rollover
+    const formatted = `${String(h1).padStart(2,'0')}:${String(min1).padStart(2,'0')}-${String(h2).padStart(2,'0')}:${String(min2).padStart(2,'0')}`;
+    return { durationMins: dur, formatted };
+  }
+
+  function formatTimesRange(el) {
+    const parsed = parseTimesRange(el.value);
+    if (parsed) el.value = parsed.formatted;
+  }
+
+  function getActiveRole() {
+    const cap = document.getElementById('f-capacity').value.trim().toUpperCase();
+    if (cap === 'P2' || cap === 'CO-PILOT' || cap === 'COPILOT') return 'P2';
+    if (cap === 'PUT' || cap === 'DUAL') return 'Dual';
+    return 'P1';
+  }
+
+  function recalcFromTimes() {
+    const parsed = parseTimesRange(document.getElementById('f-times').value);
+    const badge = document.getElementById('block-duration-badge');
+    if (!parsed) {
+      currentBlockMins = 0;
+      badge.textContent = 'Block: 0:00';
+      return;
+    }
+
+    currentBlockMins = parsed.durationMins;
+    badge.textContent = `Block: ${fmtMinsZero(currentBlockMins)}`;
+
+    const role = getActiveRole();
+    // Clear all Day/Night role fields first, then assign to active capacity
+    ['dayP1','dayP2','dayDual','ngtP1','ngtP2','ngtDual'].forEach(id => {
+      document.getElementById(`f-${id}`).value = '';
+    });
+
+    document.getElementById(`f-day${role}`).value = fmtMins(currentBlockMins);
+  }
+
+  function balanceDayFromNight(role) {
+    const ngtMins = parseMins(document.getElementById(`f-ngt${role}`).value);
+    // Determine total sector time (from Dep-Arr block if entered, else current Day + Night)
+    let totalSector = currentBlockMins;
+    if (totalSector <= 0) {
+      const existingDay = parseMins(document.getElementById(`f-day${role}`).value);
+      totalSector = existingDay + ngtMins;
+    }
+    if (totalSector > 0 && ngtMins <= totalSector) {
+      const remDay = totalSector - ngtMins;
+      document.getElementById(`f-day${role}`).value = fmtMins(remDay);
+    }
+  }
+
+  function setAllNight() {
+    const role = getActiveRole();
+    const total = currentBlockMins || (parseMins(document.getElementById(`f-day${role}`).value) + parseMins(document.getElementById(`f-ngt${role}`).value));
+    if (total <= 0) return;
+    document.getElementById(`f-day${role}`).value = '';
+    document.getElementById(`f-ngt${role}`).value = fmtMins(total);
+  }
+
+  function setAllDay() {
+    const role = getActiveRole();
+    const total = currentBlockMins || (parseMins(document.getElementById(`f-day${role}`).value) + parseMins(document.getElementById(`f-ngt${role}`).value));
+    if (total <= 0) return;
+    document.getElementById(`f-ngt${role}`).value = '';
+    document.getElementById(`f-day${role}`).value = fmtMins(total);
+  }
+
+  function applyPaperSize() {
+    const paper = pilot.paper || 'legal';
+    const cssSize = paper === 'a4' ? 'A4 landscape' : (paper === 'letter' ? 'letter landscape' : 'legal landscape');
+    document.getElementById('dynamic-page-style').textContent = `@page { size: ${cssSize}; margin: 6mm; }`;
+    document.body.classList.remove('paper-legal', 'paper-a4', 'paper-letter');
+    document.body.classList.add(`paper-${paper}`);
+  }
+
+  function parseMins(val) {
+    if (typeof val === 'number') return Math.round(val);
+    const s = String(val || '').trim();
+    if (!s) return 0;
+    if (s.includes(':')) {
+      const [hStr, mStr] = s.split(':');
+      const h = parseInt(hStr, 10) || 0;
+      const m = parseInt(mStr, 10) || 0;
+      return (h * 60) + m;
+    }
+    if (/^\d{3,4}$/.test(s)) {
+      const m = parseInt(s.slice(-2), 10);
+      const h = parseInt(s.slice(0, -2), 10);
+      return (h * 60) + m;
+    }
+    const hrs = parseInt(s, 10) || 0;
+    return hrs * 60;
+  }
+
+  function fmtMins(mins) {
+    const m = Math.round(mins || 0);
+    if (m <= 0) return '';
+    const h = Math.floor(m / 60);
+    const rem = m % 60;
+    return `${h}:${String(rem).padStart(2, '0')}`;
+  }
+
+  function fmtMinsZero(mins) {
+    const m = Math.max(0, Math.round(mins || 0));
+    const h = Math.floor(m / 60);
+    const rem = m % 60;
+    return `${h}:${String(rem).padStart(2, '0')}`;
+  }
+
+  function normalizeInput(el) {
+    const mins = parseMins(el.value);
+    el.value = mins > 0 ? fmtMinsZero(mins) : '';
+  }
+
+  function flightTotalMins(f) {
+    return (Number(f.dayP1)||0) + (Number(f.dayP2)||0) + (Number(f.dayDual)||0) +
+           (Number(f.ngtP1)||0) + (Number(f.ngtP2)||0) + (Number(f.ngtDual)||0) +
+           (Number(f.other)||0);
+  }
+
+  function persist() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(flights));
+    refreshAutocomplete();
+    renderList();
+  }
+
+  function renderList() {
+    const listEl = document.getElementById('flight-list');
+    const sorted = [...flights].sort((a, b) => b.date.localeCompare(a.date));
+
+    let dayTot = (Number(openingBF.dP1)||0) + (Number(openingBF.dP2)||0) + (Number(openingBF.dDual)||0);
+    let ngtTot = (Number(openingBF.nP1)||0) + (Number(openingBF.nP2)||0) + (Number(openingBF.nDual)||0);
+    let ifrTot = (Number(openingBF.ifr)||0);
+    let grand = dayTot + ngtTot + (Number(openingBF.other)||0);
+
+    flights.forEach(f => {
+      const d = (Number(f.dayP1)||0) + (Number(f.dayP2)||0) + (Number(f.dayDual)||0);
+      const n = (Number(f.ngtP1)||0) + (Number(f.ngtP2)||0) + (Number(f.ngtDual)||0);
+      dayTot += d;
+      ngtTot += n;
+      ifrTot += (Number(f.ifr)||0);
+      grand += d + n + (Number(f.other)||0);
+    });
+
+    document.getElementById('stat-total').textContent = fmtMinsZero(grand);
+    document.getElementById('stat-day').textContent = fmtMinsZero(dayTot);
+    document.getElementById('stat-night').textContent = fmtMinsZero(ngtTot);
+    document.getElementById('stat-ifr').textContent = fmtMinsZero(ifrTot);
+
+    if (!sorted.length) {
+      listEl.innerHTML = `<div style="text-align:center; color:#64748b; padding:40px 10px;">No flights logged yet. Tap <strong>+ Flight</strong> to begin, or <strong>Pilot &amp; B/F</strong> to enter brought-forward hours.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = sorted.map(f => {
+      const tot = flightTotalMins(f);
+      return `
+      <div class="flight-card" onclick="openFlightModal('${f.id}')">
+        <div>
+          <div class="flight-route">
+            ${esc(f.from)} &rarr; ${esc(f.to)}
+            ${f.locked ? '<span class="badge-lock">LOCKED</span>' : ''}
+          </div>
+          <div class="flight-meta">${esc(f.date)} &bull; ${esc(f.type)} (${esc(f.reg)}) &bull; Cmdr: ${esc(f.commander)} [${esc(f.capacity)}]</div>
+        </div>
+        <div>
+          <div class="flight-hours">${fmtMinsZero(tot)}</div>
+          <div class="flight-subhours">IFR: ${fmtMinsZero(f.ifr)}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function esc(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  function openFlightModal(id = null) {
+    const form = document.getElementById('flight-form');
+    form.reset();
+    currentBlockMins = 0;
+    document.getElementById('f-id').value = id || '';
+    document.getElementById('modal-title').textContent = id ? 'Flight Details' : 'New Flight';
+    document.getElementById('btn-delete').style.display = id ? 'inline-block' : 'none';
+
+    if (id) {
+      const f = flights.find(x => x.id === id);
+      if (f) {
+        document.getElementById('f-date').value = f.date;
+        document.getElementById('f-type').value = f.type;
+        document.getElementById('f-reg').value = f.reg;
+        document.getElementById('f-commander').value = f.commander || 'SELF';
+        document.getElementById('f-capacity').value = f.capacity;
+        document.getElementById('f-from').value = f.from;
+        document.getElementById('f-times').value = f.times;
+        document.getElementById('f-to').value = f.to;
+        document.getElementById('f-dayP1').value = fmtMins(f.dayP1);
+        document.getElementById('f-dayP2').value = fmtMins(f.dayP2);
+        document.getElementById('f-dayDual').value = fmtMins(f.dayDual);
+        document.getElementById('f-ngtP1').value = fmtMins(f.ngtP1);
+        document.getElementById('f-ngtP2').value = fmtMins(f.ngtP2);
+        document.getElementById('f-ngtDual').value = fmtMins(f.ngtDual);
+        document.getElementById('f-ifr').value = fmtMins(f.ifr);
+        document.getElementById('f-spo').value = fmtMins(f.spo);
+        document.getElementById('f-other').value = fmtMins(f.other);
+        document.getElementById('f-remarks').value = f.remarks;
+        document.getElementById('f-locked').checked = !!f.locked;
+
+        const parsed = parseTimesRange(f.times);
+        currentBlockMins = parsed ? parsed.durationMins : flightTotalMins(f);
+        document.getElementById('block-duration-badge').textContent = `Block: ${fmtMinsZero(currentBlockMins)}`;
+      }
+    } else {
+      document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+      document.getElementById('f-commander').value = 'SELF';
+      document.getElementById('block-duration-badge').textContent = 'Block: 0:00';
+      if (flights.length > 0) {
+        const latest = flights[flights.length - 1];
+        if (latest.to) document.getElementById('f-from').value = latest.to;
+        if (latest.capacity) document.getElementById('f-capacity').value = latest.capacity;
+      }
+    }
+
+    toggleFormLock();
+    document.getElementById('flight-modal').classList.add('open');
+  }
+
+  function closeFlightModal() {
+    document.getElementById('flight-modal').classList.remove('open');
+  }
+
+  function toggleFormLock() {
+    const locked = document.getElementById('f-locked').checked;
+    document.getElementById('lock-banner').style.display = locked ? 'block' : 'none';
+    document.getElementById('btn-delete').disabled = locked;
+    document.querySelectorAll('#flight-form input:not(#f-locked):not(#f-id), #night-pills button')
+      .forEach(el => el.disabled = locked);
+  }
+
+  function saveFlight(e) {
+    e.preventDefault();
+    const id = document.getElementById('f-id').value;
+    const cmdrVal = document.getElementById('f-commander').value.trim();
+    const entry = {
+      id: id || crypto.randomUUID(),
+      date: document.getElementById('f-date').value,
+      type: document.getElementById('f-type').value.trim().toUpperCase(),
+      reg: document.getElementById('f-reg').value.trim().toUpperCase(),
+      commander: (cmdrVal || 'SELF').toUpperCase(),
+      capacity: document.getElementById('f-capacity').value.trim().toUpperCase(),
+      from: document.getElementById('f-from').value.trim().toUpperCase(),
+      times: document.getElementById('f-times').value.trim(),
+      to: document.getElementById('f-to').value.trim().toUpperCase(),
+      dayP1: parseMins(document.getElementById('f-dayP1').value),
+      dayP2: parseMins(document.getElementById('f-dayP2').value),
+      dayDual: parseMins(document.getElementById('f-dayDual').value),
+      ngtP1: parseMins(document.getElementById('f-ngtP1').value),
+      ngtP2: parseMins(document.getElementById('f-ngtP2').value),
+      ngtDual: parseMins(document.getElementById('f-ngtDual').value),
+      ifr: parseMins(document.getElementById('f-ifr').value),
+      spo: parseMins(document.getElementById('f-spo').value),
+      other: parseMins(document.getElementById('f-other').value),
+      remarks: document.getElementById('f-remarks').value.trim(),
+      locked: document.getElementById('f-locked').checked
+    };
+
+    if (id) {
+      const idx = flights.findIndex(x => x.id === id);
+      if (idx > -1) flights[idx] = entry;
+    } else {
+      flights.push(entry);
+    }
+
+    persist();
+    closeFlightModal();
+  }
+
+  function deleteFlight() {
+    const id = document.getElementById('f-id').value;
+    flights = flights.filter(x => x.id !== id);
+    persist();
+    closeFlightModal();
+  }
+
+  function openSettings() {
+    document.getElementById('s-name').value = pilot.name;
+    document.getElementById('s-lic').value = pilot.lic;
+    document.getElementById('s-paper').value = pilot.paper || 'legal';
+    document.getElementById('bf-dayP1').value = fmtMins(openingBF.dP1);
+    document.getElementById('bf-dayP2').value = fmtMins(openingBF.dP2);
+    document.getElementById('bf-dayDual').value = fmtMins(openingBF.dDual);
+    document.getElementById('bf-ngtP1').value = fmtMins(openingBF.nP1);
+    document.getElementById('bf-ngtP2').value = fmtMins(openingBF.nP2);
+    document.getElementById('bf-ngtDual').value = fmtMins(openingBF.nDual);
+    document.getElementById('bf-ifr').value = fmtMins(openingBF.ifr);
+    document.getElementById('bf-spo').value = fmtMins(openingBF.spo);
+    document.getElementById('bf-other').value = fmtMins(openingBF.other);
+    document.getElementById('settings-modal').classList.add('open');
+  }
+
+  function closeSettings() { document.getElementById('settings-modal').classList.remove('open'); }
+
+  function saveSettings() {
+    pilot.name = document.getElementById('s-name').value.toUpperCase();
+    pilot.lic = document.getElementById('s-lic').value.toUpperCase();
+    pilot.paper = document.getElementById('s-paper').value;
+    openingBF = {
+      dP1: parseMins(document.getElementById('bf-dayP1').value),
+      dP2: parseMins(document.getElementById('bf-dayP2').value),
+      dDual: parseMins(document.getElementById('bf-dayDual').value),
+      nP1: parseMins(document.getElementById('bf-ngtP1').value),
+      nP2: parseMins(document.getElementById('bf-ngtP2').value),
+      nDual: parseMins(document.getElementById('bf-ngtDual').value),
+      ifr: parseMins(document.getElementById('bf-ifr').value),
+      spo: parseMins(document.getElementById('bf-spo').value),
+      other: parseMins(document.getElementById('bf-other').value)
+    };
+    localStorage.setItem(PILOT_KEY, JSON.stringify(pilot));
+    localStorage.setItem(BF_KEY, JSON.stringify(openingBF));
+    applyPaperSize();
+    renderList();
+    closeSettings();
+  }
+
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify({ pilot, openingBF, flights }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `CAP407_Backup_${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+  }
+
+  function importJSON(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (Array.isArray(data.flights)) {
+          flights = data.flights;
+          if (data.pilot) { pilot = { ...pilot, ...data.pilot }; localStorage.setItem(PILOT_KEY, JSON.stringify(pilot)); applyPaperSize(); }
+          if (data.openingBF) { openingBF = { ...defaultBF, ...data.openingBF }; localStorage.setItem(BF_KEY, JSON.stringify(openingBF)); }
+          persist();
+          closeSettings();
+        }
+      } catch { alert('Invalid backup file.'); }
+    };
+    reader.readAsText(file);
+  }
+
+  function printCAP407() {
+    applyPaperSize();
+    const sorted = [...flights].sort((a, b) => a.date.localeCompare(b.date));
+    const rowsPerPage = (pilot.paper === 'a4') ? 16 : 18;
+    const pageCount = Math.max(1, Math.ceil(sorted.length / rowsPerPage));
+
+    let cum = { ...defaultBF, ...openingBF };
+    let pagesHTML = '';
+
+    for (let p = 0; p < pageCount; p++) {
+      const bf = { ...cum };
+      let pg = { dP1:0, dP2:0, dDual:0, nP1:0, nP2:0, nDual:0, ifr:0, spo:0, other:0 };
+      const slice = sorted.slice(p * rowsPerPage, (p + 1) * rowsPerPage);
+
+      const firstDate = slice[0]?.date ? slice[0].date.split('-')[0] : new Date().getFullYear();
+
+      let rows = '';
+      for (let r = 0; r < rowsPerPage; r++) {
+        const f = slice[r];
+        if (f) {
+          pg.dP1 += f.dayP1; pg.dP2 += f.dayP2; pg.dDual += f.dayDual;
+          pg.nP1 += f.ngtP1; pg.nP2 += f.ngtP2; pg.nDual += f.ngtDual;
+          pg.ifr += f.ifr; pg.spo += f.spo; pg.other += f.other;
+
+          const d = f.date.split('-');
+          const mdStr = d.length === 3 ? `${d[2]}/${d[1]}` : f.date;
+
+          rows += `<tr>
+            <td>${mdStr}</td>
+            <td>${esc(f.type)}</td>
+            <td>${esc(f.reg)}</td>
+            <td class="left">${esc(f.commander || 'SELF')}</td>
+            <td>${esc(f.capacity)}</td>
+            <td>${esc(f.from)}</td>
+            <td>${esc(f.times)}</td>
+            <td class="split-col">${esc(f.to)}</td>
+            <td>${fmtMins(f.dayP1)}</td>
+            <td>${fmtMins(f.dayP2)}</td>
+            <td>${fmtMins(f.dayDual)}</td>
+            <td>${fmtMins(f.ngtP1)}</td>
+            <td>${fmtMins(f.ngtP2)}</td>
+            <td>${fmtMins(f.ngtDual)}</td>
+            <td>${fmtMins(f.ifr)}</td>
+            <td class="dashed-col">${fmtMins(f.spo)}</td>
+            <td>${fmtMins(f.other)}</td>
+            <td class="left">${esc(f.remarks)}</td>
+          </tr>`;
+        } else {
+          rows += `<tr>
+            <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="split-col"></td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="dashed-col"></td><td></td><td></td>
+          </tr>`;
+        }
+      }
+
+      Object.keys(cum).forEach(k => cum[k] += pg[k]);
+      const grandTotalMins = cum.dP1 + cum.dP2 + cum.dDual + cum.nP1 + cum.nP2 + cum.nDual + cum.other;
+      const grandHrs = Math.floor(grandTotalMins / 60);
+      const grandMins = grandTotalMins % 60;
+
+      pagesHTML += `
+      <div class="cap-page">
+        <div class="cap-top-bar">
+          <span>UK CAA CAP 407 — PERSONAL FLYING LOGBOOK</span>
+          <span>HOLDER: ${esc(pilot.name)} | LICENCE: ${esc(pilot.lic)}</span>
+          <span>PAGE ${p + 1}</span>
+        </div>
+        <table class="cap-table">
+          <thead>
+            <tr>
+              <th style="width:44px;">Year<br>${firstDate}</th>
+              <th colspan="2">AIRCRAFT</th>
+              <th rowspan="2" style="width:74px;">Commander</th>
+              <th rowspan="2" style="width:54px;">Holder's<br>Operating<br>Capacity</th>
+              <th colspan="3" class="split-col">Journey or Nature of Flight<br><span style="font-weight:normal;font-size:5.5pt;">(See Part 1—Instructions)</span></th>
+              <th colspan="3">DAY FLYING</th>
+              <th colspan="3">NIGHT FLYING</th>
+              <th rowspan="2" style="width:38px;">Instru-<br>ment<br>Flying</th>
+              <th rowspan="2" class="dashed-col" style="width:36px;">SPO<br>F/Nav<br>F/Eng<br>RTO</th>
+              <th rowspan="2" style="width:36px;">Any other<br>flying</th>
+              <th rowspan="2">Remarks/Certification</th>
+            </tr>
+            <tr>
+              <th>Month/Date</th>
+              <th style="width:42px;">Type</th>
+              <th style="width:50px;">Registration</th>
+              <th style="width:38px;">From<br>(Dep)</th>
+              <th style="width:58px;">(Times)</th>
+              <th class="split-col" style="width:38px;">To<br>(Arr)</th>
+              <th style="width:40px;">Pilot-in-<br>command<br>(P1)</th>
+              <th style="width:38px;">Co-pilot<br>(P2)</th>
+              <th style="width:34px;">Dual</th>
+              <th style="width:40px;">Pilot-in-<br>command<br>(P1)</th>
+              <th style="width:38px;">Co-pilot<br>(P2)</th>
+              <th style="width:34px;">Dual</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="bf-row">
+              <td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>
+              <td colspan="3" class="right split-col">Totals brought forward</td>
+              <td>${fmtMinsZero(bf.dP1)}</td><td>${fmtMinsZero(bf.dP2)}</td><td>${fmtMinsZero(bf.dDual)}</td>
+              <td>${fmtMinsZero(bf.nP1)}</td><td>${fmtMinsZero(bf.nP2)}</td><td>${fmtMinsZero(bf.nDual)}</td>
+              <td>${fmtMinsZero(bf.ifr)}</td><td class="dashed-col">${fmtMinsZero(bf.spo)}</td><td>${fmtMinsZero(bf.other)}</td>
+              <td></td>
+            </tr>
+            ${rows}
+            <tr class="cf-row">
+              <td colspan="2">Grand Total:</td>
+              <td><strong>${grandHrs}</strong> hrs</td>
+              <td colspan="2"><strong>${String(grandMins).padStart(2, '0')}</strong> mins</td>
+              <td colspan="3" class="right split-col">Totals carried forward</td>
+              <td>${fmtMinsZero(cum.dP1)}</td><td>${fmtMinsZero(cum.dP2)}</td><td>${fmtMinsZero(cum.dDual)}</td>
+              <td>${fmtMinsZero(cum.nP1)}</td><td>${fmtMinsZero(cum.nP2)}</td><td>${fmtMinsZero(cum.nDual)}</td>
+              <td>${fmtMinsZero(cum.ifr)}</td><td class="dashed-col">${fmtMinsZero(cum.spo)}</td><td>${fmtMinsZero(cum.other)}</td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="cap-footer">
+          <span>I certify that the entries in this logbook are true.</span>
+          <span>Signature: ________________________________________ &nbsp;&nbsp; Date: ________________</span>
+        </div>
+      </div>`;
+    }
+
+    document.getElementById('print-area').innerHTML = pagesHTML;
+    window.print();
+  }
+
+  applyPaperSize();
+  refreshAutocomplete();
+  renderList();
+</script>
+</body>
+</html>
