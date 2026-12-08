@@ -62,13 +62,14 @@
     .btn-secondary { background: rgba(255,255,255,0.15); color: #fff; }
     .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
     .btn-danger { background: #fee2e2; color: var(--danger); border: 1px solid #fecaca; }
+    .btn-xs { padding: 4px 8px; font-size: 0.72rem; border-radius: 6px; }
 
     .container { max-width: 900px; margin: 0 auto; padding: 14px; }
 
-    /* Dashboard Summary */
+    /* Dashboard Summary (Single Grand Total Card) */
     .summary-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: 1fr;
       gap: 10px;
       margin-bottom: 16px;
     }
@@ -80,7 +81,7 @@
       text-align: center;
     }
     .stat-label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
-    .stat-value { font-size: 1.15rem; font-weight: 800; color: var(--primary); margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .stat-value { font-size: 1.25rem; font-weight: 800; color: var(--primary); margin-top: 4px; font-variant-numeric: tabular-nums; }
 
     /* Flight Cards */
     .flight-list { display: flex; flex-direction: column; gap: 10px; }
@@ -113,7 +114,7 @@
     .modal-backdrop.open { display: block; }
     .modal {
       background: var(--card);
-      max-width: 680px;
+      max-width: 720px;
       margin: 20px auto;
       border-radius: 12px;
       padding: 18px;
@@ -147,6 +148,7 @@
 
     .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .form-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .form-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     label { display: flex; flex-direction: column; font-size: 0.78rem; font-weight: 600; color: var(--muted); gap: 4px; }
     input[type="text"], input[type="password"], input[type="url"], input[type="date"], select {
       padding: 9px;
@@ -157,6 +159,7 @@
       width: 100%;
       background: #fff;
     }
+    input.compact { padding: 6px 7px; font-size: 0.85rem; }
     input.hhmm { font-variant-numeric: tabular-nums; text-align: center; font-weight: 600; }
     input:disabled, select:disabled { background: #f8fafc; color: #94a3b8; }
     .checkbox-row { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; color: var(--text); }
@@ -174,6 +177,38 @@
       background: #fff;
       cursor: pointer;
     }
+
+    /* Scan Review Cards */
+    .scan-card {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+      margin-bottom: 10px;
+      background: #f8fafc;
+    }
+    .scan-card.warn {
+      border-color: #f59e0b;
+      background: #fffbeb;
+    }
+    .scan-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .scan-audit-note {
+      font-size: 0.75rem;
+      color: #92400e;
+      background: #fef3c7;
+      padding: 6px 8px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+    .scan-status-ok { color: var(--ok); font-size: 0.75rem; font-weight: 700; }
+    .scan-status-warn { color: var(--warn); font-size: 0.75rem; font-weight: 700; }
 
     /* Print Layout (Percentage-Locked 18-Column CAP 407 Spread) */
     #print-area { display: none; }
@@ -246,6 +281,10 @@
     <div class="sync-status" id="sync-status">Local only (configure sync in Pilot &amp; B/F)</div>
   </div>
   <div class="header-actions">
+    <label class="btn-secondary" style="display:inline-flex; align-items:center; cursor:pointer; border-radius:8px; padding:8px 11px; font-size:0.82rem; font-weight:600; color:#fff;">
+      Scan Log
+      <input type="file" id="scan-file-input" accept="image/*" style="display:none;" onchange="handleLogScan(event)" />
+    </label>
     <button class="btn-secondary" id="btn-sync" onclick="pullFromCloud(true)">Sync</button>
     <button class="btn-secondary" onclick="openSettings()">Pilot &amp; B/F</button>
     <button class="btn-secondary" onclick="printCAP407()">Print CAP 407</button>
@@ -259,18 +298,6 @@
       <div class="stat-label">Grand Total</div>
       <div class="stat-value" id="stat-total">0:00</div>
     </div>
-    <div class="stat-card">
-      <div class="stat-label">Day Flying</div>
-      <div class="stat-value" id="stat-day">0:00</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Night Flying</div>
-      <div class="stat-value" id="stat-night">0:00</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Instrument</div>
-      <div class="stat-value" id="stat-ifr">0:00</div>
-    </div>
   </div>
 
   <div class="flight-list" id="flight-list"></div>
@@ -283,6 +310,21 @@
 <datalist id="dl-airports"></datalist>
 <datalist id="dl-flightnos"></datalist>
 <datalist id="dl-fos"></datalist>
+
+<!-- OCR Scan Review & Auto-Correction Modal -->
+<div class="modal-backdrop" id="scan-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Scanned Duty Sheet Review</h2>
+      <button class="btn-outline" onclick="closeScanModal()">Cancel</button>
+    </div>
+    <div id="scan-summary" style="font-size:0.82rem; color:var(--muted); margin-bottom:12px;"></div>
+    <div id="scan-rows-container"></div>
+    <div id="scan-actions" style="display:none; justify-content:flex-end; align-items:center; margin-top:14px; padding-top:10px; border-top:1px solid var(--border); gap:8px;">
+      <button type="button" class="btn-primary" onclick="commitScannedFlights()">Import Selected Flights</button>
+    </div>
+  </div>
+</div>
 
 <!-- Flight Entry / Edit Modal -->
 <div class="modal-backdrop" id="flight-modal">
@@ -321,9 +363,9 @@
         <span class="calc-pill" id="block-duration-badge">Block: 0:00</span>
       </div>
       <div class="form-grid-3">
-        <label>From (Dep) <input type="text" id="f-from" list="dl-airports" placeholder="TTPP" required /></label>
+        <label>From (Dep) <input type="text" id="f-from" list="dl-airports" placeholder="POS" required /></label>
         <label>Times (Dep–Arr) <input type="text" id="f-times" placeholder="12:00-13:45" oninput="recalcFromTimes()" onblur="formatTimesRange(this)" /></label>
-        <label>To (Arr) <input type="text" id="f-to" list="dl-airports" placeholder="TBPB" required /></label>
+        <label>To (Arr) <input type="text" id="f-to" list="dl-airports" placeholder="BGI" required /></label>
       </div>
 
       <div class="form-section-title">3. Day Flying (HH:MM)</div>
@@ -354,7 +396,7 @@
       <div class="form-section-title">6. Remarks / Certification</div>
       <div class="form-grid">
         <label>Flight # (Select or Type)
-          <input type="text" id="f-flightNo" list="dl-flightnos" placeholder="462" />
+          <input type="text" id="f-flightNo" list="dl-flightnos" placeholder="600" />
         </label>
         <label>FO (Select or Type)
           <input type="text" id="f-fo" list="dl-fos" placeholder="J. SMITH" />
@@ -471,6 +513,39 @@
 
   const defaultBF = { dP1: 0, dP2: 0, dDual: 0, nP1: 0, nP2: 0, nDual: 0, ifr: 0, spo: 0, other: 0 };
 
+  // Airport coordinates keyed by both 3-letter IATA and 4-letter ICAO (airport code itself is never modified)
+  const AIRPORT_COORDS = {
+    POS: [10.5954, -61.3372], TTPP: [10.5954, -61.3372],
+    TAB: [11.1497, -60.8322], TTCP: [11.1497, -60.8322],
+    BGI: [13.0746, -59.4925], TBPB: [13.0746, -59.4925],
+    GEO: [6.4985, -58.2541],  SYCJ: [6.4985, -58.2541],
+    FDF: [14.5910, -61.0032], TFFF: [14.5910, -61.0032],
+    PTP: [16.2653, -61.5318], TFFR: [16.2653, -61.5318],
+    SVD: [13.1567, -61.1499], TVSA: [13.1567, -61.1499],
+    GND: [12.0042, -61.7862], TGPY: [12.0042, -61.7862],
+    UVF: [13.7332, -60.9526], TLPL: [13.7332, -60.9526],
+    ANU: [17.1367, -61.7927], TAPA: [17.1367, -61.7927],
+    CUR: [12.1889, -68.9598], TNCC: [12.1889, -68.9598],
+    AUA: [12.5014, -70.0152], TNCA: [12.5014, -70.0152],
+    KIN: [17.9357, -76.7875], MKJP: [17.9357, -76.7875],
+    MBJ: [18.5037, -77.9134], MKJS: [18.5037, -77.9134],
+    NAS: [25.0390, -77.4662], MYNN: [25.0390, -77.4662],
+    HAV: [22.9892, -82.4091], MUHA: [22.9892, -82.4091],
+    SDQ: [18.4297, -69.6689], MDSD: [18.4297, -69.6689],
+    SJU: [18.4394, -66.0018], TJSJ: [18.4394, -66.0018],
+    MIA: [25.7959, -80.2870], KMIA: [25.7959, -80.2870],
+    FLL: [26.0726, -80.1527], KFLL: [26.0726, -80.1527],
+    MCO: [28.4312, -81.3081], KMCO: [28.4312, -81.3081],
+    JFK: [40.6413, -73.7781], KJFK: [40.6413, -73.7781],
+    EWR: [40.6895, -74.1745], KEWR: [40.6895, -74.1745],
+    ATL: [33.6407, -84.4277], KATL: [33.6407, -84.4277],
+    IAH: [29.9902, -95.3368], KIAH: [29.9902, -95.3368],
+    YYZ: [43.6777, -79.6248], CYYZ: [43.6777, -79.6248],
+    YUL: [45.4706, -73.7408], CYUL: [45.4706, -73.7408],
+    LHR: [51.4700, -0.4543],  EGLL: [51.4700, -0.4543],
+    LGW: [51.1537, -0.1821],  EGKK: [51.1537, -0.1821]
+  };
+
   function toSafeMins(val) {
     if (typeof val === 'number' && isFinite(val)) return Math.max(0, Math.round(val));
     return parseMins(val);
@@ -549,6 +624,7 @@
 
   let regLookup = {};
   let currentBlockMins = 0;
+  let scannedCandidates = [];
 
   function setSyncStatus(msg, cls = '') {
     const el = document.getElementById('sync-status');
@@ -748,6 +824,366 @@
     }
   }
 
+  // --- Deterministic NOAA Civil Twilight Solver (UTC) ---
+  function isCivilNightUTC(utcMs, lat, lon) {
+    const rad = Math.PI / 180;
+    const deg = 180 / Math.PI;
+    const jd = (utcMs / 86400000) + 2440587.5;
+    const n = jd - 2451545.0;
+    const L = (280.460 + 0.9856474 * n) % 360;
+    const g = ((357.528 + 0.9856003 * n) % 360) * rad;
+    const lambda = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * rad;
+    const eps = (23.439 - 0.0000004 * n) * rad;
+    const sinDec = Math.sin(eps) * Math.sin(lambda);
+    const dec = Math.asin(sinDec);
+    const ra = Math.atan2(Math.cos(eps) * Math.sin(lambda), Math.cos(lambda)) * deg;
+    const gmst = (280.46061837 + 360.98564736629 * n) % 360;
+    let ha = (gmst + lon - ra) % 360;
+    if (ha < -180) ha += 360;
+    if (ha > 180) ha -= 360;
+    const haRad = ha * rad;
+    const latRad = lat * rad;
+    const sinAlt = Math.sin(latRad) * sinDec + Math.cos(latRad) * Math.cos(dec) * Math.cos(haRad);
+    const altDeg = Math.asin(Math.max(-1, Math.min(1, sinAlt))) * deg;
+    return altDeg < -6.0;
+  }
+
+  function computeSolarDayNight(dateStr, timesStr, depCoord, arrCoord) {
+    const parsed = parseTimesRange(timesStr);
+    if (!parsed || !depCoord || !arrCoord || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+    const m = timesStr.match(/^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/);
+    if (!m) return null;
+
+    const [y, mo, d] = dateStr.split('-').map(Number);
+    const depH = parseInt(m[1], 10), depMin = parseInt(m[2], 10);
+    const startUtc = Date.UTC(y, mo - 1, d, depH, depMin, 0);
+    const totalMins = parsed.durationMins;
+    if (totalMins <= 0) return { day: 0, night: 0 };
+
+    let nightCount = 0;
+    for (let step = 0; step < totalMins; step++) {
+      const frac = (step + 0.5) / totalMins;
+      const lat = depCoord[0] + (arrCoord[0] - depCoord[0]) * frac;
+      const lon = depCoord[1] + (arrCoord[1] - depCoord[1]) * frac;
+      if (isCivilNightUTC(startUtc + (step + 0.5) * 60000, lat, lon)) {
+        nightCount++;
+      }
+    }
+    return { day: totalMins - nightCount, night: nightCount };
+  }
+
+  // --- OCR Photo Compression, Auto-Correction & Time Error Notification ---
+  function compressImageToBase64(file, maxDim = 1600, quality = 0.85) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round(h * (maxDim / w));
+              w = maxDim;
+            } else {
+              w = Math.round(w * (maxDim / h));
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', quality);
+          resolve(dataUrl.split(',')[1]);
+        };
+        img.onerror = reject;
+        img.src = ev.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function auditAndCorrectScannedRow(raw) {
+    const dateStr = normalizeCSVDate(raw.date || new Date().toISOString().split('T')[0]);
+    const fromCode = String(raw.from || '').trim().toUpperCase();
+    const toCode = String(raw.to || '').trim().toUpperCase();
+
+    const parsed = parseTimesRange(raw.times);
+    const trueBlockMins = parsed ? parsed.durationMins : 0;
+    const formattedTimes = parsed ? parsed.formatted : String(raw.times || '').trim();
+
+    const writtenTotalMins = parseMins(raw.writtenTotal);
+    const sheetDayMins = parseMins(raw.day);
+    const sheetNgtMins = parseMins(raw.night);
+
+    const depCoord = AIRPORT_COORDS[fromCode] || (isFinite(Number(raw.depLat)) && isFinite(Number(raw.depLon)) && (Number(raw.depLat) !== 0 || Number(raw.depLon) !== 0) ? [Number(raw.depLat), Number(raw.depLon)] : null);
+    const arrCoord = AIRPORT_COORDS[toCode] || (isFinite(Number(raw.arrLat)) && isFinite(Number(raw.arrLon)) && (Number(raw.arrLat) !== 0 || Number(raw.arrLon) !== 0) ? [Number(raw.arrLat), Number(raw.arrLon)] : null);
+    const solarSplit = computeSolarDayNight(dateStr, formattedTimes, depCoord, arrCoord);
+
+    let dayMins = sheetDayMins;
+    let ngtMins = sheetNgtMins;
+    let autoCorrectedDayNight = false;
+    const notices = [];
+
+    // 1. Check written BLOCK total vs true OUT - IN
+    if (trueBlockMins > 0 && writtenTotalMins > 0 && writtenTotalMins !== trueBlockMins) {
+      notices.push(`Sheet Block Time error: wrote ${fmtMinsZero(writtenTotalMins)}, actual OUT–IN is ${fmtMinsZero(trueBlockMins)}.`);
+    }
+
+    // 2. Check DUTY ON -> DUTY OFF vs written TOTAL DUTY
+    if (raw.dutyOn && raw.dutyOff && raw.writtenDutyTotal) {
+      const dutyParsed = parseTimesRange(`${raw.dutyOn}-${raw.dutyOff}`);
+      const writtenDutyMins = parseMins(raw.writtenDutyTotal);
+      if (dutyParsed && writtenDutyMins > 0 && dutyParsed.durationMins !== writtenDutyMins) {
+        notices.push(`Sheet Duty Total error: ON ${raw.dutyOn} to OFF ${raw.dutyOff} is ${fmtMinsZero(dutyParsed.durationMins)}, sheet wrote ${fmtMinsZero(writtenDutyMins)}.`);
+      }
+    }
+
+    // 3. Automatically correct Day / Night times if missing, mis-added, or off by >15m from UTC civil twilight
+    if (trueBlockMins > 0) {
+      const writtenSum = sheetDayMins + sheetNgtMins;
+      const sumWrong = (writtenSum !== trueBlockMins);
+      const twilightWrong = (solarSplit && Math.abs(sheetNgtMins - solarSplit.night) > 15);
+
+      if (sheetDayMins === 0 && sheetNgtMins === 0) {
+        if (solarSplit) {
+          dayMins = solarSplit.day;
+          ngtMins = solarSplit.night;
+          autoCorrectedDayNight = true;
+          notices.push(`Day/Night blank on sheet — auto-filled ${fmtMinsZero(dayMins)} Day / ${fmtMinsZero(ngtMins)} Night from UTC solar twilight.`);
+        } else {
+          dayMins = trueBlockMins;
+        }
+      } else if (sumWrong || twilightWrong) {
+        if (solarSplit) {
+          dayMins = solarSplit.day;
+          ngtMins = solarSplit.night;
+          autoCorrectedDayNight = true;
+          const reason = sumWrong
+            ? `sheet Day+Night (${fmtMinsZero(sheetDayMins)} + ${fmtMinsZero(sheetNgtMins)} = ${fmtMinsZero(writtenSum)}) != OUT–IN (${fmtMinsZero(trueBlockMins)})`
+            : `sheet split (${fmtMinsZero(sheetDayMins)} Day / ${fmtMinsZero(sheetNgtMins)} Night) differs from UTC solar twilight`;
+          notices.push(`Day/Night auto-corrected to ${fmtMinsZero(dayMins)} Day / ${fmtMinsZero(ngtMins)} Night (${reason}).`);
+        } else if (sumWrong) {
+          ngtMins = Math.min(sheetNgtMins, trueBlockMins);
+          dayMins = trueBlockMins - ngtMins;
+          autoCorrectedDayNight = true;
+          notices.push(`Day/Night auto-corrected to ${fmtMinsZero(dayMins)} Day / ${fmtMinsZero(ngtMins)} Night so total matches OUT–IN (${fmtMinsZero(trueBlockMins)}).`);
+        }
+      }
+    }
+
+    const regUpper = String(raw.reg || '').trim().toUpperCase();
+    const knownReg = regLookup[regUpper];
+    const typeVal = String(raw.type || '').trim().toUpperCase() || (knownReg ? knownReg.type : '');
+    const capVal = (knownReg && knownReg.capacity) ? knownReg.capacity : 'P1';
+
+    return {
+      selected: true,
+      date: dateStr,
+      flightNo: String(raw.flightNo || '').trim().toUpperCase(),
+      type: typeVal,
+      reg: regUpper,
+      capacity: capVal,
+      from: fromCode,
+      times: formattedTimes,
+      to: toCode,
+      trueBlockMins,
+      dayMins,
+      ngtMins,
+      sheetDayMins,
+      sheetNgtMins,
+      autoCorrectedDayNight,
+      notices,
+      fo: String(raw.fo || '').trim().toUpperCase(),
+      remarks: String(raw.remarks || '').trim()
+    };
+  }
+
+  async function handleLogScan(e) {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!syncCfg.url || !syncCfg.token) {
+      alert('Configure your Google Apps Script Web App URL and Sync Password in Pilot & B/F first.');
+      openSettings();
+      return;
+    }
+
+    document.getElementById('scan-summary').innerHTML = 'Reading Crew Flight &amp; Duty Time Sheet with Gemini...';
+    document.getElementById('scan-rows-container').innerHTML = '<div style="text-align:center; padding:30px; color:var(--muted);">Extracting fields, checking time math, and auto-correcting Day/Night...</div>';
+    document.getElementById('scan-actions').style.display = 'none';
+    document.getElementById('scan-modal').classList.add('open');
+
+    try {
+      const base64 = await compressImageToBase64(file);
+      const res = await fetch(syncCfg.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          token: syncCfg.token,
+          action: 'scan_log',
+          mimeType: 'image/jpeg',
+          imageBase64: base64
+        })
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        document.getElementById('scan-summary').innerHTML = `<span style="color:var(--danger); font-weight:700;">Scan failed: ${esc(json.error || 'Unknown error')}</span>`;
+        document.getElementById('scan-rows-container').innerHTML = '';
+        return;
+      }
+
+      const rawList = Array.isArray(json.flights) ? json.flights : [];
+      if (!rawList.length) {
+        document.getElementById('scan-summary').innerHTML = '<span style="color:var(--warn); font-weight:700;">No flight rows detected in that photo. Try capturing the full top half of the sheet clearly.</span>';
+        document.getElementById('scan-rows-container').innerHTML = '';
+        return;
+      }
+
+      scannedCandidates = rawList.map(auditAndCorrectScannedRow);
+      renderScanReviewList();
+    } catch (err) {
+      document.getElementById('scan-summary').innerHTML = `<span style="color:var(--danger); font-weight:700;">Network error while scanning: ${esc(err.message || 'Check connection')}</span>`;
+      document.getElementById('scan-rows-container').innerHTML = '';
+    }
+  }
+
+  function renderScanReviewList() {
+    const noticeCount = scannedCandidates.filter(r => r.notices.length > 0).length;
+    const summaryEl = document.getElementById('scan-summary');
+    summaryEl.innerHTML = noticeCount > 0
+      ? `Scanned <strong>${scannedCandidates.length}</strong> flight(s). <span style="color:var(--warn); font-weight:700;">${noticeCount} row(s) had time calculation or Day/Night errors (auto-corrected below).</span>`
+      : `Scanned <strong>${scannedCandidates.length}</strong> flight(s). All block, duty, and Day/Night times verified with zero errors.`;
+
+    document.getElementById('scan-actions').style.display = 'flex';
+    const container = document.getElementById('scan-rows-container');
+
+    container.innerHTML = scannedCandidates.map((r, i) => {
+      const hasNotice = r.notices.length > 0;
+      const sumMins = r.dayMins + r.ngtMins;
+      const statusBadge = hasNotice
+        ? `<span class="scan-status-warn">Time Notice &bull; Block: ${fmtMinsZero(r.trueBlockMins || sumMins)}</span>`
+        : `<span class="scan-status-ok">Verified &bull; Block: ${fmtMinsZero(sumMins)}</span>`;
+
+      const noticeBox = hasNotice
+        ? `<div class="scan-audit-note">${r.notices.map(n => esc(n)).join('<br>')}</div>`
+        : '';
+
+      const revertBtn = (r.autoCorrectedDayNight && (r.sheetDayMins > 0 || r.sheetNgtMins > 0))
+        ? `<button type="button" class="btn-outline btn-xs" style="margin-top:6px;" onclick="revertToSheetDayNight(${i})">Keep Sheet Written (${fmtMinsZero(r.sheetDayMins)} Day / ${fmtMinsZero(r.sheetNgtMins)} Night)</button>`
+        : '';
+
+      return `
+      <div class="scan-card ${hasNotice ? 'warn' : ''}">
+        <div class="scan-card-top">
+          <label class="checkbox-row" style="margin:0; font-size:0.82rem;">
+            <input type="checkbox" ${r.selected ? 'checked' : ''} onchange="scannedCandidates[${i}].selected = this.checked" />
+            ${esc(r.from || '???')} &rarr; ${esc(r.to || '???')} (${esc(r.date)})
+          </label>
+          ${statusBadge}
+        </div>
+        ${noticeBox}
+        <div class="form-grid-4">
+          <label>Date <input type="date" class="compact" value="${esc(r.date)}" onchange="updateScannedField(${i}, 'date', this.value)" /></label>
+          <label>Flight # <input type="text" class="compact" value="${esc(r.flightNo)}" onchange="updateScannedField(${i}, 'flightNo', this.value)" /></label>
+          <label>Type <input type="text" class="compact" value="${esc(r.type)}" onchange="updateScannedField(${i}, 'type', this.value)" /></label>
+          <label>Reg <input type="text" class="compact" value="${esc(r.reg)}" onchange="updateScannedField(${i}, 'reg', this.value)" /></label>
+        </div>
+        <div class="form-grid-4" style="margin-top:6px;">
+          <label>From <input type="text" class="compact" value="${esc(r.from)}" onchange="updateScannedField(${i}, 'from', this.value)" /></label>
+          <label>To <input type="text" class="compact" value="${esc(r.to)}" onchange="updateScannedField(${i}, 'to', this.value)" /></label>
+          <label>OUT–IN <input type="text" class="compact hhmm" value="${esc(r.times)}" onchange="updateScannedField(${i}, 'times', this.value)" /></label>
+          <label>FO <input type="text" class="compact" value="${esc(r.fo)}" onchange="updateScannedField(${i}, 'fo', this.value)" /></label>
+        </div>
+        <div class="form-grid-3" style="margin-top:6px;">
+          <label>Day (${r.capacity}) <input type="text" class="compact hhmm" value="${fmtMinsZero(r.dayMins)}" onchange="updateScannedField(${i}, 'day', this.value)" /></label>
+          <label>Night (${r.capacity}) <input type="text" class="compact hhmm" value="${fmtMinsZero(r.ngtMins)}" onchange="updateScannedField(${i}, 'night', this.value)" /></label>
+          <label>Remarks <input type="text" class="compact" value="${esc(r.remarks)}" onchange="updateScannedField(${i}, 'remarks', this.value)" /></label>
+        </div>
+        ${revertBtn}
+      </div>`;
+    }).join('');
+  }
+
+  function revertToSheetDayNight(idx) {
+    const r = scannedCandidates[idx];
+    if (!r) return;
+    r.dayMins = r.sheetDayMins;
+    r.ngtMins = r.sheetNgtMins;
+    r.autoCorrectedDayNight = false;
+    renderScanReviewList();
+  }
+
+  function updateScannedField(idx, field, val) {
+    const r = scannedCandidates[idx];
+    if (!r) return;
+    if (field === 'day') r.dayMins = parseMins(val);
+    else if (field === 'night') r.ngtMins = parseMins(val);
+    else if (field === 'times') {
+      const parsed = parseTimesRange(val);
+      r.times = parsed ? parsed.formatted : val.trim();
+      r.trueBlockMins = parsed ? parsed.durationMins : 0;
+    } else if (field === 'remarks') {
+      r.remarks = String(val || '').trim();
+    } else {
+      r[field] = String(val || '').trim().toUpperCase();
+    }
+    renderScanReviewList();
+  }
+
+  function commitScannedFlights() {
+    const chosen = scannedCandidates.filter(r => r.selected && (r.from || r.to));
+    if (!chosen.length) {
+      alert('Select at least one flight row to import.');
+      return;
+    }
+
+    const toImport = chosen.map(r => {
+      const isP2 = (r.capacity === 'P2');
+      const isDual = (r.capacity === 'PUT' || r.capacity === 'DUAL');
+      return sanitizeFlight({
+        id: crypto.randomUUID(),
+        updatedAt: Date.now(),
+        date: r.date,
+        type: r.type,
+        reg: r.reg,
+        commander: 'SELF',
+        capacity: r.capacity || 'P1',
+        from: r.from,
+        times: r.times,
+        to: r.to,
+        dayP1: (!isP2 && !isDual) ? r.dayMins : 0,
+        dayP2: isP2 ? r.dayMins : 0,
+        dayDual: isDual ? r.dayMins : 0,
+        ngtP1: (!isP2 && !isDual) ? r.ngtMins : 0,
+        ngtP2: isP2 ? r.ngtMins : 0,
+        ngtDual: isDual ? r.ngtMins : 0,
+        ifr: 0,
+        spo: 0,
+        other: 0,
+        flightNo: r.flightNo,
+        fo: r.fo,
+        remarks: stripRedundantRemarkPrefix(r.remarks, r.flightNo, r.fo),
+        locked: false
+      });
+    });
+
+    const beforeCount = flights.length;
+    const { merged } = mergeFlightArrays(flights, toImport, deletedIds);
+    flights = merged;
+    persist(true);
+    closeScanModal();
+    alert(`Imported ${flights.length - beforeCount} new flight(s) from scan.`);
+  }
+
+  function closeScanModal() {
+    document.getElementById('scan-modal').classList.remove('open');
+  }
+
   function refreshAutocomplete() {
     const types = new Set();
     const regs = new Set();
@@ -897,7 +1333,7 @@
   function parseMins(val) {
     if (typeof val === 'number' && isFinite(val)) return Math.max(0, Math.round(val));
     const s = String(val || '').trim();
-    if (!s) return 0;
+    if (!s || s === '-' || s === '—') return 0;
     if (s.includes(':')) {
       const [hStr, mStr] = s.split(':');
       const h = parseInt(hStr, 10) || 0;
@@ -959,30 +1395,25 @@
 
     let dayTot = bf.dP1 + bf.dP2 + bf.dDual;
     let ngtTot = bf.nP1 + bf.nP2 + bf.nDual;
-    let ifrTot = bf.ifr;
     let grand = dayTot + ngtTot + bf.other;
 
     flights.forEach(f => {
       const d = (Number(f.dayP1)||0) + (Number(f.dayP2)||0) + (Number(f.dayDual)||0);
       const n = (Number(f.ngtP1)||0) + (Number(f.ngtP2)||0) + (Number(f.ngtDual)||0);
-      dayTot += d;
-      ngtTot += n;
-      ifrTot += (Number(f.ifr)||0);
       grand += d + n + (Number(f.other)||0);
     });
 
     document.getElementById('stat-total').textContent = fmtMinsZero(grand);
-    document.getElementById('stat-day').textContent = fmtMinsZero(dayTot);
-    document.getElementById('stat-night').textContent = fmtMinsZero(ngtTot);
-    document.getElementById('stat-ifr').textContent = fmtMinsZero(ifrTot);
 
     if (!sorted.length) {
-      listEl.innerHTML = `<div style="text-align:center; color:#64748b; padding:40px 10px;">No flights logged yet. Tap <strong>+ Flight</strong> to begin, or <strong>Pilot &amp; B/F</strong> to configure Cloud Sync, CSV import/export, and brought-forward hours.</div>`;
+      listEl.innerHTML = `<div style="text-align:center; color:#64748b; padding:40px 10px;">No flights logged yet. Tap <strong>+ Flight</strong> or <strong>Scan Log</strong> to begin, or <strong>Pilot &amp; B/F</strong> to configure Cloud Sync and brought-forward hours.</div>`;
       return;
     }
 
     listEl.innerHTML = sorted.map(f => {
       const tot = flightTotalMins(f);
+      const d = (Number(f.dayP1)||0) + (Number(f.dayP2)||0) + (Number(f.dayDual)||0);
+      const n = (Number(f.ngtP1)||0) + (Number(f.ngtP2)||0) + (Number(f.ngtDual)||0);
       const fltPrefix = f.flightNo ? `${esc(f.flightNo)} &bull; ` : '';
       const foSuffix = f.fo ? ` &bull; ${esc(f.fo)}` : '';
       return `
@@ -996,7 +1427,7 @@
         </div>
         <div>
           <div class="flight-hours">${fmtMinsZero(tot)}</div>
-          <div class="flight-subhours">IFR: ${fmtMinsZero(f.ifr)}</div>
+          <div class="flight-subhours">D ${fmtMinsZero(d)} / N ${fmtMinsZero(n)}</div>
         </div>
       </div>`;
     }).join('');
@@ -1262,11 +1693,11 @@
   function downloadCSVTemplate() {
     const sample = [
       '2026-12-07', 'B738', '9Y-TJA', 'SELF', 'P1',
-      'TTPP', '12:00-13:45', 'TBPB',
+      'POS', '12:00-13:45', 'BGI',
       '1:15', '0:00', '0:00',
       '0:30', '0:00', '0:00',
       '1:00', '0:00', '0:00',
-      '462', 'J. SMITH', 'ILS RWY 09'
+      '600', 'J. SMITH', 'ILS RWY 09'
     ];
     const csv = CSV_HEADERS.join(',') + '\r\n' + sample.join(',') + '\r\n';
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -1553,7 +1984,6 @@
       const grandHrs = Math.floor(grandTotalMins / 60);
       const grandMins = grandTotalMins % 60;
 
-      /* Remarks/Certification reduced by 20% (from 26.5% to 21.2%) and redistributed to left/center columns */
       pagesHTML += `
       <div class="cap-page">
         <div class="cap-top-bar">
