@@ -212,29 +212,29 @@
       }
       table.cap-table th, table.cap-table td {
         border: 0.6pt solid #000;
-        padding: 1.5px 1px;
+        padding: 1.5px 1.5px;
         text-align: center;
-        height: 16.5px;
+        height: 16.2px;
         overflow: hidden;
         white-space: nowrap;
       }
       table.cap-table th {
         background: #f2f2f2 !important;
         -webkit-print-color-adjust: exact;
-        font-size: 5.8pt;
+        font-size: 5.9pt;
         line-height: 1.12;
       }
       body.paper-letter table.cap-table { font-size: 6.2pt; }
-      body.paper-letter table.cap-table th { font-size: 5.3pt; }
+      body.paper-letter table.cap-table th { font-size: 5.4pt; }
 
-      table.cap-table td.left { text-align: left; padding-left: 2.5px; }
+      table.cap-table td.left { text-align: left; padding-left: 3px; }
       table.cap-table td.remarks-cell { text-align: left; padding-left: 3px; font-size: 6.5pt; }
-      table.cap-table td.right { text-align: right; padding-right: 3px; font-weight: bold; }
+      table.cap-table td.right { text-align: right; padding-right: 4px; font-weight: bold; }
       .bf-row td { background: #fafafa !important; -webkit-print-color-adjust: exact; font-weight: bold; }
       .cf-row td { background: #efefef !important; -webkit-print-color-adjust: exact; font-weight: bold; border-top: 1.2pt solid #000; border-bottom: 1.4pt solid #000; }
       .split-col { border-right: 1.6pt solid #000 !important; }
       .dashed-col { border-right: 0.8pt dashed #000 !important; }
-      .cap-footer { margin-top: 5px; font-size: 7.8pt; display: flex; justify-content: space-between; }
+      .cap-footer { margin-top: 22px; font-size: 8.0pt; display: flex; justify-content: space-between; }
     }
   </style>
 </head>
@@ -485,7 +485,6 @@
     return out;
   }
 
-  // Strip redundant leading Flight # / FO text from legacy Remarks strings so nothing prints twice
   function stripRedundantRemarkPrefix(remarks, flightNo, fo) {
     let rem = String(remarks || '').trim();
     if (!rem) return '';
@@ -557,7 +556,6 @@
     el.className = 'sync-status ' + cls;
   }
 
-  // Deduplicated Remarks/Certification output: "462 | L. VICTOR | ILS RWY 09"
   function buildPrintedRemarks(f) {
     const parts = [];
     if (f.flightNo) parts.push(f.flightNo);
@@ -1555,7 +1553,7 @@
       const grandHrs = Math.floor(grandTotalMins / 60);
       const grandMins = grandTotalMins % 60;
 
-      /* Explicit percentage widths sum to 100% so browsers give Remarks/Certification 23.5% of the page width */
+      /* Remarks/Certification reduced by 20% (from 26.5% to 21.2%) and redistributed to left/center columns */
       pagesHTML += `
       <div class="cap-page">
         <div class="cap-top-bar">
@@ -1565,24 +1563,24 @@
         </div>
         <table class="cap-table">
           <colgroup>
+            <col style="width:4.5%;" />
+            <col style="width:5.0%;" />
+            <col style="width:5.6%;" />
+            <col style="width:5.8%;" />
+            <col style="width:4.8%;" />
             <col style="width:4.2%;" />
-            <col style="width:4.6%;" />
-            <col style="width:5.2%;" />
-            <col style="width:5.4%;" />
-            <col style="width:4.4%;" />
+            <col style="width:7.0%;" />
+            <col style="width:4.2%;" />
+            <col style="width:4.7%;" />
+            <col style="width:4.7%;" />
             <col style="width:3.8%;" />
-            <col style="width:6.4%;" />
-            <col style="width:3.8%;" />
-            <col style="width:4.4%;" />
-            <col style="width:4.4%;" />
-            <col style="width:3.6%;" />
-            <col style="width:4.4%;" />
-            <col style="width:4.4%;" />
-            <col style="width:3.5%;" />
-            <col style="width:3.8%;" />
-            <col style="width:3.6%;" />
-            <col style="width:3.6%;" />
-            <col style="width:26.5%;" />
+            <col style="width:4.7%;" />
+            <col style="width:4.7%;" />
+            <col style="width:3.7%;" />
+            <col style="width:4.0%;" />
+            <col style="width:3.7%;" />
+            <col style="width:3.7%;" />
+            <col style="width:21.2%;" />
           </colgroup>
           <thead>
             <tr>
