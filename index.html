@@ -208,11 +208,11 @@
         width: 100%;
         border-collapse: collapse;
         table-layout: fixed;
-        font-size: 7.4pt;
+        font-size: 7.1pt;
       }
       table.cap-table th, table.cap-table td {
         border: 0.6pt solid #000;
-        padding: 1.5px 2px;
+        padding: 1.5px 1.5px;
         text-align: center;
         height: 16.5px;
         overflow: hidden;
@@ -221,13 +221,14 @@
       table.cap-table th {
         background: #f2f2f2 !important;
         -webkit-print-color-adjust: exact;
-        font-size: 6.4pt;
+        font-size: 6.0pt;
         line-height: 1.15;
       }
-      body.paper-letter table.cap-table { font-size: 6.6pt; }
-      body.paper-letter table.cap-table th { font-size: 5.8pt; }
+      body.paper-letter table.cap-table { font-size: 6.3pt; }
+      body.paper-letter table.cap-table th { font-size: 5.5pt; }
 
       table.cap-table td.left { text-align: left; padding-left: 3px; }
+      table.cap-table td.remarks-cell { text-align: left; padding-left: 3px; font-size: 6.4pt; }
       table.cap-table td.right { text-align: right; padding-right: 4px; font-weight: bold; }
       .bf-row td { background: #fafafa !important; -webkit-print-color-adjust: exact; font-weight: bold; }
       .cf-row td { background: #efefef !important; -webkit-print-color-adjust: exact; font-weight: bold; border-top: 1.2pt solid #000; border-bottom: 1.4pt solid #000; }
@@ -353,7 +354,7 @@
       <div class="form-section-title">6. Remarks / Certification</div>
       <div class="form-grid">
         <label>Flight # (Select or Type)
-          <input type="text" id="f-flightNo" list="dl-flightnos" placeholder="BW484" />
+          <input type="text" id="f-flightNo" list="dl-flightnos" placeholder="462" />
         </label>
         <label>FO (Select or Type)
           <input type="text" id="f-fo" list="dl-fos" placeholder="J. SMITH" />
@@ -469,7 +470,51 @@
 
   const defaultBF = { dP1: 0, dP2: 0, dDual: 0, nP1: 0, nP2: 0, nDual: 0, ifr: 0, spo: 0, other: 0 };
 
-  let flights = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  function toSafeMins(val) {
+    if (typeof val === 'number' && isFinite(val)) return Math.max(0, Math.round(val));
+    return parseMins(val);
+  }
+
+  function sanitizeBF(raw) {
+    const src = raw || {};
+    const out = {};
+    Object.keys(defaultBF).forEach(k => {
+      out[k] = toSafeMins(src[k]);
+    });
+    return out;
+  }
+
+  function sanitizeFlight(raw) {
+    const f = raw || {};
+    return {
+      ...f,
+      id: f.id || crypto.randomUUID(),
+      updatedAt: Number(f.updatedAt) || 0,
+      date: String(f.date || '').trim(),
+      type: String(f.type || '').trim().toUpperCase(),
+      reg: String(f.reg || '').trim().toUpperCase(),
+      commander: (String(f.commander || '').trim() || 'SELF').toUpperCase(),
+      capacity: String(f.capacity || 'P1').trim().toUpperCase(),
+      from: String(f.from || '').trim().toUpperCase(),
+      times: String(f.times || '').trim(),
+      to: String(f.to || '').trim().toUpperCase(),
+      dayP1: toSafeMins(f.dayP1),
+      dayP2: toSafeMins(f.dayP2),
+      dayDual: toSafeMins(f.dayDual),
+      ngtP1: toSafeMins(f.ngtP1),
+      ngtP2: toSafeMins(f.ngtP2),
+      ngtDual: toSafeMins(f.ngtDual),
+      ifr: toSafeMins(f.ifr),
+      spo: toSafeMins(f.spo),
+      other: toSafeMins(f.other),
+      flightNo: String(f.flightNo || '').trim().toUpperCase(),
+      fo: String(f.fo || '').trim().toUpperCase(),
+      remarks: String(f.remarks || '').trim(),
+      locked: !!f.locked
+    };
+  }
+
+  let flights = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]').map(sanitizeFlight);
   let deletedIds = new Set(JSON.parse(localStorage.getItem(DELETED_KEY) || '[]'));
   let pilot = {
     name: 'PILOT NAME',
@@ -477,7 +522,7 @@
     paper: 'legal',
     ...JSON.parse(localStorage.getItem(PILOT_KEY) || '{}')
   };
-  let openingBF = { ...defaultBF, ...JSON.parse(localStorage.getItem(BF_KEY) || '{}') };
+  let openingBF = sanitizeBF(JSON.parse(localStorage.getItem(BF_KEY) || '{}'));
   let syncCfg = { url: '', token: '', ...JSON.parse(localStorage.getItem(SYNC_KEY) || '{}') };
 
   let regLookup = {};
@@ -489,10 +534,11 @@
     el.className = 'sync-status ' + cls;
   }
 
+  // Clean Remarks/Certification formatting: "462 | L. VICENTE | ILS RWY 09"
   function buildPrintedRemarks(f) {
     const parts = [];
-    if (f.flightNo) parts.push(`Flt: ${f.flightNo}`);
-    if (f.fo) parts.push(`FO: ${f.fo}`);
+    if (f.flightNo) parts.push(f.flightNo);
+    if (f.fo) parts.push(f.fo);
     if (f.remarks) parts.push(f.remarks);
     return parts.join(' | ');
   }
@@ -514,14 +560,7 @@
     let cloudNeedsUpdate = false;
 
     localList.forEach(raw => {
-      const f = {
-        ...raw,
-        id: raw.id || crypto.randomUUID(),
-        commander: (raw.commander || 'SELF').toUpperCase(),
-        flightNo: String(raw.flightNo || '').trim().toUpperCase(),
-        fo: String(raw.fo || '').trim().toUpperCase(),
-        updatedAt: Number(raw.updatedAt) || 0
-      };
+      const f = sanitizeFlight(raw);
       if (combinedDeletedSet.has(f.id)) {
         localChanged = true;
         return;
@@ -531,14 +570,7 @@
     });
 
     remoteList.forEach(raw => {
-      const r = {
-        ...raw,
-        id: raw.id || crypto.randomUUID(),
-        commander: (raw.commander || 'SELF').toUpperCase(),
-        flightNo: String(raw.flightNo || '').trim().toUpperCase(),
-        fo: String(raw.fo || '').trim().toUpperCase(),
-        updatedAt: Number(raw.updatedAt) || 0
-      };
+      const r = sanitizeFlight(raw);
       if (combinedDeletedSet.has(r.id)) {
         cloudNeedsUpdate = true;
         return;
@@ -595,8 +627,8 @@
           token: syncCfg.token,
           data: {
             pilot,
-            openingBF,
-            flights,
+            openingBF: sanitizeBF(openingBF),
+            flights: flights.map(sanitizeFlight),
             deletedIds: Array.from(deletedIds)
           }
         })
@@ -658,7 +690,7 @@
         applyPaperSize();
       }
       if (json.openingBF) {
-        openingBF = { ...defaultBF, ...json.openingBF };
+        openingBF = sanitizeBF(json.openingBF);
         localStorage.setItem(BF_KEY, JSON.stringify(openingBF));
       }
 
@@ -802,7 +834,6 @@
     document.getElementById(`f-day${role}`).value = fmtMins(total);
   }
 
-  // Enforce explicit physical landscape dimensions so mobile Safari & Chrome default to Legal Landscape
   function applyPaperSize() {
     const paper = pilot.paper || 'legal';
     let pageRule = '@page { size: 14in 8.5in; margin: 6mm; }';
@@ -824,7 +855,7 @@
   }
 
   function parseMins(val) {
-    if (typeof val === 'number') return Math.round(val);
+    if (typeof val === 'number' && isFinite(val)) return Math.max(0, Math.round(val));
     const s = String(val || '').trim();
     if (!s) return 0;
     if (s.includes(':')) {
@@ -847,7 +878,7 @@
   }
 
   function fmtMins(mins) {
-    const m = Math.round(mins || 0);
+    const m = Math.round(Number(mins) || 0);
     if (m <= 0) return '';
     const h = Math.floor(m / 60);
     const rem = m % 60;
@@ -855,7 +886,7 @@
   }
 
   function fmtMinsZero(mins) {
-    const m = Math.max(0, Math.round(mins || 0));
+    const m = Math.max(0, Math.round(Number(mins) || 0));
     const h = Math.floor(m / 60);
     const rem = m % 60;
     return `${h}:${String(rem).padStart(2, '0')}`;
@@ -873,6 +904,7 @@
   }
 
   function persist(shouldSync = true) {
+    flights = flights.map(sanitizeFlight);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(flights));
     localStorage.setItem(DELETED_KEY, JSON.stringify(Array.from(deletedIds)));
     refreshAutocomplete();
@@ -883,11 +915,12 @@
   function renderList() {
     const listEl = document.getElementById('flight-list');
     const sorted = [...flights].sort((a, b) => b.date.localeCompare(a.date));
+    const bf = sanitizeBF(openingBF);
 
-    let dayTot = (Number(openingBF.dP1)||0) + (Number(openingBF.dP2)||0) + (Number(openingBF.dDual)||0);
-    let ngtTot = (Number(openingBF.nP1)||0) + (Number(openingBF.nP2)||0) + (Number(openingBF.nDual)||0);
-    let ifrTot = (Number(openingBF.ifr)||0);
-    let grand = dayTot + ngtTot + (Number(openingBF.other)||0);
+    let dayTot = bf.dP1 + bf.dP2 + bf.dDual;
+    let ngtTot = bf.nP1 + bf.nP2 + bf.nDual;
+    let ifrTot = bf.ifr;
+    let grand = dayTot + ngtTot + bf.other;
 
     flights.forEach(f => {
       const d = (Number(f.dayP1)||0) + (Number(f.dayP2)||0) + (Number(f.dayDual)||0);
@@ -911,7 +944,7 @@
     listEl.innerHTML = sorted.map(f => {
       const tot = flightTotalMins(f);
       const fltPrefix = f.flightNo ? `${esc(f.flightNo)} &bull; ` : '';
-      const foSuffix = f.fo ? ` &bull; FO: ${esc(f.fo)}` : '';
+      const foSuffix = f.fo ? ` &bull; ${esc(f.fo)}` : '';
       return `
       <div class="flight-card" onclick="openFlightModal('${f.id}')">
         <div>
@@ -1001,7 +1034,7 @@
     e.preventDefault();
     const id = document.getElementById('f-id').value;
     const cmdrVal = document.getElementById('f-commander').value.trim();
-    const entry = {
+    const entry = sanitizeFlight({
       id: id || crypto.randomUUID(),
       updatedAt: Date.now(),
       date: document.getElementById('f-date').value,
@@ -1025,7 +1058,7 @@
       fo: document.getElementById('f-fo').value.trim().toUpperCase(),
       remarks: document.getElementById('f-remarks').value.trim(),
       locked: document.getElementById('f-locked').checked
-    };
+    });
 
     deletedIds.delete(entry.id);
 
@@ -1049,20 +1082,21 @@
   }
 
   function openSettings() {
+    const bf = sanitizeBF(openingBF);
     document.getElementById('s-syncUrl').value = syncCfg.url || '';
     document.getElementById('s-syncToken').value = syncCfg.token || '';
     document.getElementById('s-name').value = pilot.name;
     document.getElementById('s-lic').value = pilot.lic;
     document.getElementById('s-paper').value = pilot.paper || 'legal';
-    document.getElementById('bf-dayP1').value = fmtMins(openingBF.dP1);
-    document.getElementById('bf-dayP2').value = fmtMins(openingBF.dP2);
-    document.getElementById('bf-dayDual').value = fmtMins(openingBF.dDual);
-    document.getElementById('bf-ngtP1').value = fmtMins(openingBF.nP1);
-    document.getElementById('bf-ngtP2').value = fmtMins(openingBF.nP2);
-    document.getElementById('bf-ngtDual').value = fmtMins(openingBF.nDual);
-    document.getElementById('bf-ifr').value = fmtMins(openingBF.ifr);
-    document.getElementById('bf-spo').value = fmtMins(openingBF.spo);
-    document.getElementById('bf-other').value = fmtMins(openingBF.other);
+    document.getElementById('bf-dayP1').value = fmtMins(bf.dP1);
+    document.getElementById('bf-dayP2').value = fmtMins(bf.dP2);
+    document.getElementById('bf-dayDual').value = fmtMins(bf.dDual);
+    document.getElementById('bf-ngtP1').value = fmtMins(bf.nP1);
+    document.getElementById('bf-ngtP2').value = fmtMins(bf.nP2);
+    document.getElementById('bf-ngtDual').value = fmtMins(bf.nDual);
+    document.getElementById('bf-ifr').value = fmtMins(bf.ifr);
+    document.getElementById('bf-spo').value = fmtMins(bf.spo);
+    document.getElementById('bf-other').value = fmtMins(bf.other);
     document.getElementById('settings-modal').classList.add('open');
   }
 
@@ -1074,7 +1108,7 @@
     pilot.name = document.getElementById('s-name').value.toUpperCase();
     pilot.lic = document.getElementById('s-lic').value.toUpperCase();
     pilot.paper = document.getElementById('s-paper').value;
-    openingBF = {
+    openingBF = sanitizeBF({
       dP1: parseMins(document.getElementById('bf-dayP1').value),
       dP2: parseMins(document.getElementById('bf-dayP2').value),
       dDual: parseMins(document.getElementById('bf-dayDual').value),
@@ -1084,7 +1118,7 @@
       ifr: parseMins(document.getElementById('bf-ifr').value),
       spo: parseMins(document.getElementById('bf-spo').value),
       other: parseMins(document.getElementById('bf-other').value)
-    };
+    });
     localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
     localStorage.setItem(PILOT_KEY, JSON.stringify(pilot));
     localStorage.setItem(BF_KEY, JSON.stringify(openingBF));
@@ -1190,7 +1224,7 @@
       '1:15', '0:00', '0:00',
       '0:30', '0:00', '0:00',
       '1:00', '0:00', '0:00',
-      'BW484', 'J. SMITH', 'ILS RWY 09'
+      '462', 'J. SMITH', 'ILS RWY 09'
     ];
     const csv = CSV_HEADERS.join(',') + '\r\n' + sample.join(',') + '\r\n';
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -1309,7 +1343,7 @@
 
           if (fromVal.includes('TOTAL') || toVal.includes('TOTAL')) continue;
 
-          imported.push({
+          imported.push(sanitizeFlight({
             id: crypto.randomUUID(),
             updatedAt: Date.now(),
             date: dateVal,
@@ -1333,7 +1367,7 @@
             fo: get(idx.fo).toUpperCase(),
             remarks: get(idx.remarks),
             locked: false
-          });
+          }));
         }
 
         if (!imported.length) {
@@ -1357,7 +1391,7 @@
   }
 
   function exportJSON() {
-    const blob = new Blob([JSON.stringify({ pilot, openingBF, flights, deletedIds: Array.from(deletedIds) }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ pilot, openingBF: sanitizeBF(openingBF), flights: flights.map(sanitizeFlight), deletedIds: Array.from(deletedIds) }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `CAP407_Backup_${new Date().toISOString().split('T')[0]}.json`;
@@ -1387,9 +1421,9 @@
         }
 
         if (data.openingBF) {
-          const localBFZero = Object.values(openingBF).every(v => !Number(v));
+          const localBFZero = Object.values(sanitizeBF(openingBF)).every(v => v === 0);
           if (localBFZero) {
-            openingBF = { ...defaultBF, ...data.openingBF };
+            openingBF = sanitizeBF(data.openingBF);
             localStorage.setItem(BF_KEY, JSON.stringify(openingBF));
           }
         }
@@ -1408,16 +1442,16 @@
 
   function printCAP407() {
     applyPaperSize();
-    const sorted = [...flights].sort((a, b) => a.date.localeCompare(b.date));
+    const sorted = [...flights].map(sanitizeFlight).sort((a, b) => a.date.localeCompare(b.date));
     const rowsPerPage = (pilot.paper === 'a4') ? 16 : 18;
     const pageCount = Math.max(1, Math.ceil(sorted.length / rowsPerPage));
 
-    let cum = { ...defaultBF, ...openingBF };
+    let cum = sanitizeBF(openingBF);
     let pagesHTML = '';
 
     for (let p = 0; p < pageCount; p++) {
       const bf = { ...cum };
-      let pg = { dP1:0, dP2:0, dDual:0, nP1:0, nP2:0, nDual:0, ifr:0, spo:0, other:0 };
+      let pg = { dP1: 0, dP2: 0, dDual: 0, nP1: 0, nP2: 0, nDual: 0, ifr: 0, spo: 0, other: 0 };
       const slice = sorted.slice(p * rowsPerPage, (p + 1) * rowsPerPage);
 
       const firstDate = slice[0]?.date ? slice[0].date.split('-')[0] : new Date().getFullYear();
@@ -1426,9 +1460,15 @@
       for (let r = 0; r < rowsPerPage; r++) {
         const f = slice[r];
         if (f) {
-          pg.dP1 += f.dayP1; pg.dP2 += f.dayP2; pg.dDual += f.dayDual;
-          pg.nP1 += f.ngtP1; pg.nP2 += f.ngtP2; pg.nDual += f.ngtDual;
-          pg.ifr += f.ifr; pg.spo += f.spo; pg.other += f.other;
+          pg.dP1 += Number(f.dayP1) || 0;
+          pg.dP2 += Number(f.dayP2) || 0;
+          pg.dDual += Number(f.dayDual) || 0;
+          pg.nP1 += Number(f.ngtP1) || 0;
+          pg.nP2 += Number(f.ngtP2) || 0;
+          pg.nDual += Number(f.ngtDual) || 0;
+          pg.ifr += Number(f.ifr) || 0;
+          pg.spo += Number(f.spo) || 0;
+          pg.other += Number(f.other) || 0;
 
           const d = f.date.split('-');
           const mdStr = d.length === 3 ? `${d[2]}/${d[1]}` : f.date;
@@ -1451,7 +1491,7 @@
             <td>${fmtMins(f.ifr)}</td>
             <td class="dashed-col">${fmtMins(f.spo)}</td>
             <td>${fmtMins(f.other)}</td>
-            <td class="left">${esc(buildPrintedRemarks(f))}</td>
+            <td class="remarks-cell">${esc(buildPrintedRemarks(f))}</td>
           </tr>`;
         } else {
           rows += `<tr>
@@ -1461,7 +1501,9 @@
         }
       }
 
-      Object.keys(cum).forEach(k => cum[k] += pg[k]);
+      Object.keys(cum).forEach(k => {
+        cum[k] = (Number(cum[k]) || 0) + (Number(pg[k]) || 0);
+      });
       const grandTotalMins = cum.dP1 + cum.dP2 + cum.dDual + cum.nP1 + cum.nP2 + cum.nDual + cum.other;
       const grandHrs = Math.floor(grandTotalMins / 60);
       const grandMins = grandTotalMins % 60;
@@ -1476,31 +1518,31 @@
         <table class="cap-table">
           <thead>
             <tr>
-              <th style="width:44px;">Year<br>${firstDate}</th>
+              <th style="width:36px;">Year<br>${firstDate}</th>
               <th colspan="2">AIRCRAFT</th>
-              <th rowspan="2" style="width:74px;">Commander</th>
-              <th rowspan="2" style="width:54px;">Holder's<br>Operating<br>Capacity</th>
-              <th colspan="3" class="split-col">Journey or Nature of Flight<br><span style="font-weight:normal;font-size:5.5pt;">(See Part 1—Instructions)</span></th>
+              <th rowspan="2" style="width:42px;">Commander</th>
+              <th rowspan="2" style="width:42px;">Holder's<br>Operating<br>Capacity</th>
+              <th colspan="3" class="split-col">Journey or Nature of Flight<br><span style="font-weight:normal;font-size:5.0pt;">(See Part 1—Instructions)</span></th>
               <th colspan="3">DAY FLYING</th>
               <th colspan="3">NIGHT FLYING</th>
-              <th rowspan="2" style="width:38px;">Instru-<br>ment<br>Flying</th>
-              <th rowspan="2" class="dashed-col" style="width:36px;">SPO<br>F/Nav<br>F/Eng<br>RTO</th>
-              <th rowspan="2" style="width:36px;">Any other<br>flying</th>
+              <th rowspan="2" style="width:32px;">Instru-<br>ment<br>Flying</th>
+              <th rowspan="2" class="dashed-col" style="width:30px;">SPO<br>F/Nav<br>F/Eng<br>RTO</th>
+              <th rowspan="2" style="width:30px;">Any other<br>flying</th>
               <th rowspan="2">Remarks/Certification</th>
             </tr>
             <tr>
               <th>Month/Date</th>
-              <th style="width:42px;">Type</th>
-              <th style="width:50px;">Registration</th>
-              <th style="width:38px;">From<br>(Dep)</th>
-              <th style="width:58px;">(Times)</th>
-              <th class="split-col" style="width:38px;">To<br>(Arr)</th>
-              <th style="width:40px;">Pilot-in-<br>command<br>(P1)</th>
-              <th style="width:38px;">Co-pilot<br>(P2)</th>
-              <th style="width:34px;">Dual</th>
-              <th style="width:40px;">Pilot-in-<br>command<br>(P1)</th>
-              <th style="width:38px;">Co-pilot<br>(P2)</th>
-              <th style="width:34px;">Dual</th>
+              <th style="width:36px;">Type</th>
+              <th style="width:42px;">Registration</th>
+              <th style="width:32px;">From<br>(Dep)</th>
+              <th style="width:48px;">(Times)</th>
+              <th class="split-col" style="width:32px;">To<br>(Arr)</th>
+              <th style="width:34px;">Pilot-in-<br>command<br>(P1)</th>
+              <th style="width:33px;">Co-pilot<br>(P2)</th>
+              <th style="width:28px;">Dual</th>
+              <th style="width:34px;">Pilot-in-<br>command<br>(P1)</th>
+              <th style="width:33px;">Co-pilot<br>(P2)</th>
+              <th style="width:28px;">Dual</th>
             </tr>
           </thead>
           <tbody>
@@ -1533,7 +1575,6 @@
     }
 
     document.getElementById('print-area').innerHTML = pagesHTML;
-    // Brief delay lets Safari/Chrome register the freshly injected @page Legal Landscape rule
     setTimeout(() => window.print(), 60);
   }
 
