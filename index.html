@@ -1193,7 +1193,7 @@
     const fos = new Set();
     regLookup = {};
 
-    const chronological = [...flights].sort((a, b) => a.date.localeCompare(b.date));
+    const chronological = [...flights].sort(compareFlightsAsc);
     chronological.forEach(f => {
       if (f.type) types.add(f.type);
       if (f.reg) {
@@ -1252,6 +1252,26 @@
   function formatTimesRange(el) {
     const parsed = parseTimesRange(el.value);
     if (parsed) el.value = parsed.formatted;
+  }
+
+  function depMinutes(f) {
+    const m = String(f.times || '').trim().match(/^(\d{1,2}):?(\d{2})/);
+    if (!m) return 0;
+    const h = parseInt(m[1], 10);
+    const min = parseInt(m[2], 10);
+    return (h <= 23 && min <= 59) ? (h * 60 + min) : 0;
+  }
+
+  function compareFlightsAsc(a, b) {
+    const dateCmp = String(a.date || '').localeCompare(String(b.date || ''));
+    if (dateCmp !== 0) return dateCmp;
+    return depMinutes(a) - depMinutes(b);
+  }
+
+  function compareFlightsDesc(a, b) {
+    const dateCmp = String(b.date || '').localeCompare(String(a.date || ''));
+    if (dateCmp !== 0) return dateCmp;
+    return depMinutes(b) - depMinutes(a);
   }
 
   function getActiveRole() {
@@ -1390,7 +1410,7 @@
 
   function renderList() {
     const listEl = document.getElementById('flight-list');
-    const sorted = [...flights].sort((a, b) => b.date.localeCompare(a.date));
+    const sorted = [...flights].sort(compareFlightsDesc);
     const bf = sanitizeBF(openingBF);
 
     let dayTot = bf.dP1 + bf.dP2 + bf.dDual;
@@ -1654,7 +1674,7 @@
       alert('No flights logged yet to export.');
       return;
     }
-    const sorted = [...flights].sort((a, b) => a.date.localeCompare(b.date));
+    const sorted = [...flights].sort(compareFlightsAsc);
     const lines = [CSV_HEADERS.join(',')];
 
     sorted.forEach(f => {
@@ -1918,7 +1938,7 @@
 
   function printCAP407() {
     applyPaperSize();
-    const sorted = [...flights].map(sanitizeFlight).sort((a, b) => a.date.localeCompare(b.date));
+    const sorted = [...flights].map(sanitizeFlight).sort(compareFlightsAsc);
     const rowsPerPage = (pilot.paper === 'a4') ? 16 : 18;
     const pageCount = Math.max(1, Math.ceil(sorted.length / rowsPerPage));
 
