@@ -22,6 +22,7 @@
       --muted: #64748b;
       --warn: #d97706;
       --danger: #dc2626;
+      --ok: #16a34a;
     }
 
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
@@ -31,7 +32,7 @@
     header {
       background: var(--primary);
       color: #fff;
-      padding: 16px;
+      padding: 14px 16px;
       position: sticky;
       top: 0;
       z-index: 10;
@@ -39,15 +40,21 @@
       justify-content: space-between;
       align-items: center;
       box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      gap: 8px;
     }
-    header h1 { margin: 0; font-size: 1.1rem; letter-spacing: 0.3px; }
-    .header-actions { display: flex; gap: 8px; }
+    .title-wrap { display: flex; flex-direction: column; }
+    header h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.3px; }
+    .sync-status { font-size: 0.68rem; color: #94a3b8; margin-top: 2px; }
+    .sync-status.ok { color: #4ade80; }
+    .sync-status.busy { color: #fbbf24; }
+    .sync-status.err { color: #f87171; }
+    .header-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 
     button {
       border: none;
       border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 0.85rem;
+      padding: 8px 11px;
+      font-size: 0.82rem;
       font-weight: 600;
       cursor: pointer;
     }
@@ -141,7 +148,7 @@
     .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .form-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     label { display: flex; flex-direction: column; font-size: 0.78rem; font-weight: 600; color: var(--muted); gap: 4px; }
-    input[type="text"], input[type="date"], select {
+    input[type="text"], input[type="password"], input[type="url"], input[type="date"], select {
       padding: 9px;
       border: 1px solid var(--border);
       border-radius: 7px;
@@ -153,8 +160,22 @@
     input.hhmm { font-variant-numeric: tabular-nums; text-align: center; font-weight: 600; }
     input:disabled, select:disabled { background: #f8fafc; color: #94a3b8; }
     .checkbox-row { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; color: var(--text); }
+    .file-btn {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      background: #fff;
+      cursor: pointer;
+    }
 
-    /* Print Layout (Classic CAP 407 Double-Page Spread on Landscape Sheet) */
+    /* Print Layout (Strict 18-Column CAP 407 Spread on Landscape Sheet) */
     #print-area { display: none; }
 
     @media print {
@@ -207,8 +228,12 @@
 <body>
 
 <header>
-  <h1>CAP 407 Logbook</h1>
+  <div class="title-wrap">
+    <h1>CAP 407 Logbook</h1>
+    <div class="sync-status" id="sync-status">Local only (configure sync in Pilot &amp; B/F)</div>
+  </div>
   <div class="header-actions">
+    <button class="btn-secondary" id="btn-sync" onclick="pullFromCloud(true)">Sync</button>
     <button class="btn-secondary" onclick="openSettings()">Pilot &amp; B/F</button>
     <button class="btn-secondary" onclick="printCAP407()">Print CAP 407</button>
     <button class="btn-primary" onclick="openFlightModal()">+ Flight</button>
@@ -238,11 +263,13 @@
   <div class="flight-list" id="flight-list"></div>
 </div>
 
-<!-- Autocomplete Datalists populated from logged flight history -->
+<!-- Autocomplete Datalists -->
 <datalist id="dl-types"></datalist>
 <datalist id="dl-regs"></datalist>
 <datalist id="dl-capacities"></datalist>
 <datalist id="dl-airports"></datalist>
+<datalist id="dl-flightnos"></datalist>
+<datalist id="dl-fos"></datalist>
 
 <!-- Flight Entry / Edit Modal -->
 <div class="modal-backdrop" id="flight-modal">
@@ -312,7 +339,17 @@
       </div>
 
       <div class="form-section-title">6. Remarks / Certification</div>
-      <label>Remarks / Certification <input type="text" id="f-remarks" placeholder="ILS RWY 09, Line Check, etc." /></label>
+      <div class="form-grid">
+        <label>Flight # (Select or Type)
+          <input type="text" id="f-flightNo" list="dl-flightnos" placeholder="BW484" />
+        </label>
+        <label>FO (Select or Type)
+          <input type="text" id="f-fo" list="dl-fos" placeholder="J. SMITH" />
+        </label>
+      </div>
+      <label style="margin-top:8px;">Other Remarks / Certification
+        <input type="text" id="f-remarks" placeholder="ILS RWY 09, Line Check, etc." />
+      </label>
 
       <div style="margin-top:14px; padding-top:10px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
         <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="f-locked" onchange="toggleFormLock()" /> Lock Flight Entry</label>
@@ -325,15 +362,29 @@
   </div>
 </div>
 
-<!-- Pilot Details, Print Size, Opening Brought Forward & Backup Modal -->
+<!-- Pilot Details, Cloud Sync, Print Size, Opening Brought Forward & Backup Modal -->
 <div class="modal-backdrop" id="settings-modal">
   <div class="modal">
     <div class="modal-header">
-      <h2>Pilot Details, Print Size &amp; B/F</h2>
+      <h2>Pilot Details, Cloud Sync &amp; B/F</h2>
       <button class="btn-outline" onclick="closeSettings()">Close</button>
     </div>
 
-    <div class="form-section-title" style="margin-top:0;">Pilot Licence &amp; Print Paper Size</div>
+    <div class="form-section-title" style="margin-top:0;">Google Apps Script Two-Way Cloud Sync</div>
+    <div class="form-grid">
+      <label>Web App URL (ends in /exec)
+        <input type="url" id="s-syncUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+      </label>
+      <label>Sync Password (SECRET_TOKEN)
+        <input type="password" id="s-syncToken" placeholder="Your script token" />
+      </label>
+    </div>
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <button type="button" class="btn-outline" style="flex:1;" onclick="pullFromCloud(true)">Two-Way Sync Now</button>
+      <button type="button" class="btn-outline" style="flex:1;" onclick="pushToCloud(true)">Force Push Local &rarr; Cloud</button>
+    </div>
+
+    <div class="form-section-title">Pilot Licence &amp; Print Paper Size</div>
     <div class="form-grid">
       <label>Pilot Full Name <input type="text" id="s-name" placeholder="D. ARMSTRONG" /></label>
       <label>Licence Number <input type="text" id="s-lic" placeholder="ATPL 000000" /></label>
@@ -347,10 +398,6 @@
     </label>
 
     <div class="form-section-title">Opening Hours Brought Forward (HH:MM)</div>
-    <div style="font-size:0.75rem; color:var(--muted); margin-bottom:8px;">
-      Enter existing totals from your previous logbook. These appear on Page 1 ("Totals brought forward") and add into all running totals.
-    </div>
-
     <div class="form-grid-3">
       <label>Day P1 <input type="text" class="hhmm" id="bf-dayP1" placeholder="0:00" onblur="normalizeInput(this)" /></label>
       <label>Day P2 <input type="text" class="hhmm" id="bf-dayP2" placeholder="0:00" onblur="normalizeInput(this)" /></label>
@@ -363,14 +410,27 @@
       <label>Any Other Flying <input type="text" class="hhmm" id="bf-other" placeholder="0:00" onblur="normalizeInput(this)" /></label>
     </div>
 
-    <button class="btn-primary" style="margin-top:14px; width:100%;" onclick="saveSettings()">Save Settings &amp; Brought Forward</button>
+    <button class="btn-primary" style="margin-top:14px; width:100%;" onclick="saveSettings()">Save Settings &amp; Sync</button>
 
-    <div class="form-section-title" style="margin-top:20px;">Data Backup (JSON)</div>
+    <div class="form-section-title" style="margin-top:20px;">CSV Spreadsheet Export &amp; Import (Google Sheets / Excel)</div>
+    <div style="font-size:0.75rem; color:var(--muted); margin-bottom:8px;">
+      Export all logged flights to a spreadsheet-ready <code>.csv</code>, or import and merge rows from Google Sheets or Excel without deleting existing flights.
+    </div>
+    <div class="form-grid-3">
+      <button type="button" class="btn-outline" onclick="exportCSV()">Export CSV</button>
+      <label class="file-btn">
+        Merge CSV
+        <input type="file" accept=".csv,text/csv" style="display:none;" onchange="importCSV(event)" />
+      </label>
+      <button type="button" class="btn-outline" onclick="downloadCSVTemplate()">CSV Template</button>
+    </div>
+
+    <div class="form-section-title" style="margin-top:18px;">Manual JSON Backup (Smart Merge)</div>
     <div style="display:flex; gap:8px;">
-      <button class="btn-outline" style="flex:1;" onclick="exportJSON()">Export Backup</button>
-      <label class="btn-outline" style="flex:1; text-align:center; cursor:pointer; justify-content:center;">
-        Import Backup
-        <input type="file" accept=".json" style="display:none;" onchange="importJSON(event)" />
+      <button type="button" class="btn-outline" style="flex:1;" onclick="exportJSON()">Export JSON</button>
+      <label class="file-btn" style="flex:1;">
+        Merge JSON
+        <input type="file" accept=".json,application/json" style="display:none;" onchange="importJSON(event)" />
       </label>
     </div>
   </div>
@@ -383,10 +443,13 @@
   const STORAGE_KEY = 'cap407_hhmm_flights_v1';
   const PILOT_KEY = 'cap407_pilot_v1';
   const BF_KEY = 'cap407_opening_bf_v1';
+  const SYNC_KEY = 'cap407_sync_cfg_v1';
+  const DELETED_KEY = 'cap407_deleted_ids_v1';
 
   const defaultBF = { dP1: 0, dP2: 0, dDual: 0, nP1: 0, nP2: 0, nDual: 0, ifr: 0, spo: 0, other: 0 };
 
   let flights = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  let deletedIds = new Set(JSON.parse(localStorage.getItem(DELETED_KEY) || '[]'));
   let pilot = {
     name: 'PILOT NAME',
     lic: 'LICENCE NO.',
@@ -394,15 +457,212 @@
     ...JSON.parse(localStorage.getItem(PILOT_KEY) || '{}')
   };
   let openingBF = { ...defaultBF, ...JSON.parse(localStorage.getItem(BF_KEY) || '{}') };
+  let syncCfg = { url: '', token: '', ...JSON.parse(localStorage.getItem(SYNC_KEY) || '{}') };
 
   let regLookup = {};
   let currentBlockMins = 0;
+
+  function setSyncStatus(msg, cls = '') {
+    const el = document.getElementById('sync-status');
+    el.textContent = msg;
+    el.className = 'sync-status ' + cls;
+  }
+
+  // Build formatted Remarks/Certification text: Flight # first, then FO, then Other Remarks
+  function buildPrintedRemarks(f) {
+    const parts = [];
+    if (f.flightNo) parts.push(`Flt: ${f.flightNo}`);
+    if (f.fo) parts.push(`FO: ${f.fo}`);
+    if (f.remarks) parts.push(f.remarks);
+    return parts.join(' | ');
+  }
+
+  function flightSignature(f) {
+    return [
+      String(f.date || '').trim(),
+      String(f.from || '').trim().toUpperCase(),
+      String(f.to || '').trim().toUpperCase(),
+      String(f.times || '').trim(),
+      String(f.reg || '').trim().toUpperCase()
+    ].join('|');
+  }
+
+  function mergeFlightArrays(localList, remoteList, combinedDeletedSet) {
+    const byId = new Map();
+    const sigToId = new Map();
+    let localChanged = false;
+    let cloudNeedsUpdate = false;
+
+    localList.forEach(raw => {
+      const f = {
+        ...raw,
+        id: raw.id || crypto.randomUUID(),
+        commander: (raw.commander || 'SELF').toUpperCase(),
+        flightNo: String(raw.flightNo || '').trim().toUpperCase(),
+        fo: String(raw.fo || '').trim().toUpperCase(),
+        updatedAt: Number(raw.updatedAt) || 0
+      };
+      if (combinedDeletedSet.has(f.id)) {
+        localChanged = true;
+        return;
+      }
+      byId.set(f.id, f);
+      sigToId.set(flightSignature(f), f.id);
+    });
+
+    remoteList.forEach(raw => {
+      const r = {
+        ...raw,
+        id: raw.id || crypto.randomUUID(),
+        commander: (raw.commander || 'SELF').toUpperCase(),
+        flightNo: String(raw.flightNo || '').trim().toUpperCase(),
+        fo: String(raw.fo || '').trim().toUpperCase(),
+        updatedAt: Number(raw.updatedAt) || 0
+      };
+      if (combinedDeletedSet.has(r.id)) {
+        cloudNeedsUpdate = true;
+        return;
+      }
+
+      const sig = flightSignature(r);
+      const matchedId = byId.has(r.id) ? r.id : sigToId.get(sig);
+
+      if (!matchedId) {
+        byId.set(r.id, r);
+        sigToId.set(sig, r.id);
+        localChanged = true;
+      } else {
+        const l = byId.get(matchedId);
+        if (r.updatedAt > l.updatedAt) {
+          byId.set(matchedId, { ...l, ...r, id: matchedId });
+          localChanged = true;
+        } else if (l.updatedAt > r.updatedAt) {
+          cloudNeedsUpdate = true;
+        } else if (JSON.stringify(l) !== JSON.stringify({ ...l, ...r, id: matchedId })) {
+          byId.set(matchedId, { ...l, ...r, id: matchedId });
+          localChanged = true;
+        }
+      }
+    });
+
+    const remoteIds = new Set(remoteList.map(x => x.id));
+    const remoteSigs = new Set(remoteList.map(x => flightSignature(x)));
+    for (const f of byId.values()) {
+      if (!remoteIds.has(f.id) && !remoteSigs.has(flightSignature(f))) {
+        cloudNeedsUpdate = true;
+        break;
+      }
+    }
+
+    return {
+      merged: Array.from(byId.values()),
+      localChanged,
+      cloudNeedsUpdate
+    };
+  }
+
+  async function pushToCloud(manual = false) {
+    if (!syncCfg.url || !syncCfg.token) {
+      if (manual) alert('Enter your Google Apps Script Web App URL and Sync Password first.');
+      return;
+    }
+    setSyncStatus('Syncing to Google Sheet...', 'busy');
+    try {
+      const res = await fetch(syncCfg.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          token: syncCfg.token,
+          data: {
+            pilot,
+            openingBF,
+            flights,
+            deletedIds: Array.from(deletedIds)
+          }
+        })
+      });
+      const json = await res.json();
+      if (json.ok) {
+        const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        setSyncStatus(`Synced to Cloud (${timeStr})`, 'ok');
+      } else {
+        setSyncStatus(`Sync error: ${json.error || 'Failed'}`, 'err');
+      }
+    } catch (err) {
+      setSyncStatus('Offline — saved locally', 'err');
+    }
+  }
+
+  async function pullFromCloud(manual = false) {
+    if (!syncCfg.url || !syncCfg.token) {
+      setSyncStatus('Local only (configure sync in Pilot & B/F)', '');
+      if (manual) openSettings();
+      return;
+    }
+    setSyncStatus('Merging with Google Sheet...', 'busy');
+    try {
+      const url = `${syncCfg.url}?token=${encodeURIComponent(syncCfg.token)}`;
+      const res = await fetch(url);
+      const json = await res.json();
+      if (json.error) {
+        setSyncStatus(`Sync error: ${json.error}`, 'err');
+        return;
+      }
+      if (json.empty) {
+        if (flights.length > 0) {
+          await pushToCloud(false);
+        } else {
+          setSyncStatus('Connected to Cloud (empty)', 'ok');
+        }
+        return;
+      }
+
+      const remoteDeleted = Array.isArray(json.deletedIds) ? json.deletedIds : [];
+      const prevDeletedSize = deletedIds.size;
+      remoteDeleted.forEach(id => deletedIds.add(id));
+      if (deletedIds.size !== prevDeletedSize) {
+        localStorage.setItem(DELETED_KEY, JSON.stringify(Array.from(deletedIds)));
+      }
+
+      const remoteFlights = Array.isArray(json.flights) ? json.flights : [];
+      const { merged, localChanged, cloudNeedsUpdate } = mergeFlightArrays(flights, remoteFlights, deletedIds);
+
+      if (localChanged) {
+        flights = merged;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(flights));
+      }
+
+      if (json.pilot) {
+        pilot = { ...pilot, ...json.pilot };
+        localStorage.setItem(PILOT_KEY, JSON.stringify(pilot));
+        applyPaperSize();
+      }
+      if (json.openingBF) {
+        openingBF = { ...defaultBF, ...json.openingBF };
+        localStorage.setItem(BF_KEY, JSON.stringify(openingBF));
+      }
+
+      refreshAutocomplete();
+      renderList();
+
+      if (cloudNeedsUpdate || deletedIds.size > remoteDeleted.length) {
+        await pushToCloud(false);
+      } else {
+        const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        setSyncStatus(`Synced & Merged (${timeStr})`, 'ok');
+      }
+    } catch (err) {
+      setSyncStatus('Offline — showing local copy', 'err');
+    }
+  }
 
   function refreshAutocomplete() {
     const types = new Set();
     const regs = new Set();
     const capacities = new Set(['P1', 'PIC', 'P2', 'PUT']);
     const airports = new Set();
+    const flightNos = new Set();
+    const fos = new Set();
     regLookup = {};
 
     const chronological = [...flights].sort((a, b) => a.date.localeCompare(b.date));
@@ -418,6 +678,8 @@
       if (f.capacity) capacities.add(f.capacity);
       if (f.from) airports.add(f.from);
       if (f.to) airports.add(f.to);
+      if (f.flightNo) flightNos.add(f.flightNo.toUpperCase());
+      if (f.fo) fos.add(f.fo.toUpperCase());
     });
 
     const fillList = (id, items) => {
@@ -427,6 +689,8 @@
     fillList('dl-regs', regs);
     fillList('dl-capacities', capacities);
     fillList('dl-airports', airports);
+    fillList('dl-flightnos', flightNos);
+    fillList('dl-fos', fos);
   }
 
   function onRegistrationInput(val) {
@@ -441,7 +705,6 @@
     }
   }
 
-  // Parse "12:00-13:45" or "1200-1345" or "12:00 - 13:45" -> { depMins, arrMins, durationMins, formatted }
   function parseTimesRange(raw) {
     const cleaned = String(raw || '').trim();
     const m = cleaned.match(/^(\d{1,2}):?(\d{2})\s*[-–to]+\s*(\d{1,2}):?(\d{2})$/i);
@@ -453,7 +716,7 @@
     const dep = h1 * 60 + min1;
     const arr = h2 * 60 + min2;
     let dur = arr - dep;
-    if (dur < 0) dur += 24 * 60; // Midnight UTC rollover
+    if (dur < 0) dur += 24 * 60;
     const formatted = `${String(h1).padStart(2,'0')}:${String(min1).padStart(2,'0')}-${String(h2).padStart(2,'0')}:${String(min2).padStart(2,'0')}`;
     return { durationMins: dur, formatted };
   }
@@ -483,7 +746,6 @@
     badge.textContent = `Block: ${fmtMinsZero(currentBlockMins)}`;
 
     const role = getActiveRole();
-    // Clear all Day/Night role fields first, then assign to active capacity
     ['dayP1','dayP2','dayDual','ngtP1','ngtP2','ngtDual'].forEach(id => {
       document.getElementById(`f-${id}`).value = '';
     });
@@ -493,7 +755,6 @@
 
   function balanceDayFromNight(role) {
     const ngtMins = parseMins(document.getElementById(`f-ngt${role}`).value);
-    // Determine total sector time (from Dep-Arr block if entered, else current Day + Night)
     let totalSector = currentBlockMins;
     if (totalSector <= 0) {
       const existingDay = parseMins(document.getElementById(`f-day${role}`).value);
@@ -539,6 +800,10 @@
       const m = parseInt(mStr, 10) || 0;
       return (h * 60) + m;
     }
+    if (s.includes('.')) {
+      const dec = parseFloat(s);
+      if (!isNaN(dec) && dec >= 0) return Math.round(dec * 60);
+    }
     if (/^\d{3,4}$/.test(s)) {
       const m = parseInt(s.slice(-2), 10);
       const h = parseInt(s.slice(0, -2), 10);
@@ -574,10 +839,12 @@
            (Number(f.other)||0);
   }
 
-  function persist() {
+  function persist(shouldSync = true) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(flights));
+    localStorage.setItem(DELETED_KEY, JSON.stringify(Array.from(deletedIds)));
     refreshAutocomplete();
     renderList();
+    if (shouldSync) pushToCloud(false);
   }
 
   function renderList() {
@@ -604,20 +871,22 @@
     document.getElementById('stat-ifr').textContent = fmtMinsZero(ifrTot);
 
     if (!sorted.length) {
-      listEl.innerHTML = `<div style="text-align:center; color:#64748b; padding:40px 10px;">No flights logged yet. Tap <strong>+ Flight</strong> to begin, or <strong>Pilot &amp; B/F</strong> to enter brought-forward hours.</div>`;
+      listEl.innerHTML = `<div style="text-align:center; color:#64748b; padding:40px 10px;">No flights logged yet. Tap <strong>+ Flight</strong> to begin, or <strong>Pilot &amp; B/F</strong> to configure Cloud Sync, CSV import/export, and brought-forward hours.</div>`;
       return;
     }
 
     listEl.innerHTML = sorted.map(f => {
       const tot = flightTotalMins(f);
+      const fltPrefix = f.flightNo ? `${esc(f.flightNo)} &bull; ` : '';
+      const foSuffix = f.fo ? ` &bull; FO: ${esc(f.fo)}` : '';
       return `
       <div class="flight-card" onclick="openFlightModal('${f.id}')">
         <div>
           <div class="flight-route">
-            ${esc(f.from)} &rarr; ${esc(f.to)}
+            ${fltPrefix}${esc(f.from)} &rarr; ${esc(f.to)}
             ${f.locked ? '<span class="badge-lock">LOCKED</span>' : ''}
           </div>
-          <div class="flight-meta">${esc(f.date)} &bull; ${esc(f.type)} (${esc(f.reg)}) &bull; Cmdr: ${esc(f.commander)} [${esc(f.capacity)}]</div>
+          <div class="flight-meta">${esc(f.date)} &bull; ${esc(f.type)} (${esc(f.reg)}) &bull; Cmdr: ${esc(f.commander)} [${esc(f.capacity)}]${foSuffix}</div>
         </div>
         <div>
           <div class="flight-hours">${fmtMinsZero(tot)}</div>
@@ -659,7 +928,9 @@
         document.getElementById('f-ifr').value = fmtMins(f.ifr);
         document.getElementById('f-spo').value = fmtMins(f.spo);
         document.getElementById('f-other').value = fmtMins(f.other);
-        document.getElementById('f-remarks').value = f.remarks;
+        document.getElementById('f-flightNo').value = f.flightNo || '';
+        document.getElementById('f-fo').value = f.fo || '';
+        document.getElementById('f-remarks').value = f.remarks || '';
         document.getElementById('f-locked').checked = !!f.locked;
 
         const parsed = parseTimesRange(f.times);
@@ -699,6 +970,7 @@
     const cmdrVal = document.getElementById('f-commander').value.trim();
     const entry = {
       id: id || crypto.randomUUID(),
+      updatedAt: Date.now(),
       date: document.getElementById('f-date').value,
       type: document.getElementById('f-type').value.trim().toUpperCase(),
       reg: document.getElementById('f-reg').value.trim().toUpperCase(),
@@ -716,9 +988,13 @@
       ifr: parseMins(document.getElementById('f-ifr').value),
       spo: parseMins(document.getElementById('f-spo').value),
       other: parseMins(document.getElementById('f-other').value),
+      flightNo: document.getElementById('f-flightNo').value.trim().toUpperCase(),
+      fo: document.getElementById('f-fo').value.trim().toUpperCase(),
       remarks: document.getElementById('f-remarks').value.trim(),
       locked: document.getElementById('f-locked').checked
     };
+
+    deletedIds.delete(entry.id);
 
     if (id) {
       const idx = flights.findIndex(x => x.id === id);
@@ -727,18 +1003,21 @@
       flights.push(entry);
     }
 
-    persist();
+    persist(true);
     closeFlightModal();
   }
 
   function deleteFlight() {
     const id = document.getElementById('f-id').value;
+    if (id) deletedIds.add(id);
     flights = flights.filter(x => x.id !== id);
-    persist();
+    persist(true);
     closeFlightModal();
   }
 
   function openSettings() {
+    document.getElementById('s-syncUrl').value = syncCfg.url || '';
+    document.getElementById('s-syncToken').value = syncCfg.token || '';
     document.getElementById('s-name').value = pilot.name;
     document.getElementById('s-lic').value = pilot.lic;
     document.getElementById('s-paper').value = pilot.paper || 'legal';
@@ -757,6 +1036,8 @@
   function closeSettings() { document.getElementById('settings-modal').classList.remove('open'); }
 
   function saveSettings() {
+    syncCfg.url = document.getElementById('s-syncUrl').value.trim();
+    syncCfg.token = document.getElementById('s-syncToken').value.trim();
     pilot.name = document.getElementById('s-name').value.toUpperCase();
     pilot.lic = document.getElementById('s-lic').value.toUpperCase();
     pilot.paper = document.getElementById('s-paper').value;
@@ -771,15 +1052,251 @@
       spo: parseMins(document.getElementById('bf-spo').value),
       other: parseMins(document.getElementById('bf-other').value)
     };
+    localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
     localStorage.setItem(PILOT_KEY, JSON.stringify(pilot));
     localStorage.setItem(BF_KEY, JSON.stringify(openingBF));
     applyPaperSize();
     renderList();
     closeSettings();
+    if (syncCfg.url && syncCfg.token) {
+      pullFromCloud(false);
+    }
+  }
+
+  // --- CSV Export, Template & RFC-4180 Compliant CSV Parser / Merger ---
+  const CSV_HEADERS = [
+    'Date', 'Type', 'Registration', 'Commander', 'Capacity',
+    'From', 'Times', 'To',
+    'Day P1', 'Day P2', 'Day Dual',
+    'Night P1', 'Night P2', 'Night Dual',
+    'Instrument', 'SPO', 'Other',
+    'Flight #', 'FO', 'Remarks'
+  ];
+
+  function csvEscape(val) {
+    const s = String(val ?? '');
+    if (/[",\r\n]/.test(s)) {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  }
+
+  function exportCSV() {
+    if (!flights.length) {
+      alert('No flights logged yet to export.');
+      return;
+    }
+    const sorted = [...flights].sort((a, b) => a.date.localeCompare(b.date));
+    const lines = [CSV_HEADERS.join(',')];
+
+    sorted.forEach(f => {
+      const row = [
+        f.date || '',
+        f.type || '',
+        f.reg || '',
+        f.commander || 'SELF',
+        f.capacity || '',
+        f.from || '',
+        f.times || '',
+        f.to || '',
+        fmtMinsZero(f.dayP1),
+        fmtMinsZero(f.dayP2),
+        fmtMinsZero(f.dayDual),
+        fmtMinsZero(f.ngtP1),
+        fmtMinsZero(f.ngtP2),
+        fmtMinsZero(f.ngtDual),
+        fmtMinsZero(f.ifr),
+        fmtMinsZero(f.spo),
+        fmtMinsZero(f.other),
+        f.flightNo || '',
+        f.fo || '',
+        f.remarks || ''
+      ].map(csvEscape);
+      lines.push(row.join(','));
+    });
+
+    const blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `CAP407_Logbook_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+  }
+
+  function downloadCSVTemplate() {
+    const sample = [
+      '2026-12-07', 'B738', '9Y-TJA', 'SELF', 'P1',
+      'TTPP', '12:00-13:45', 'TBPB',
+      '1:15', '0:00', '0:00',
+      '0:30', '0:00', '0:00',
+      '1:00', '0:00', '0:00',
+      'BW484', 'J. SMITH', 'ILS RWY 09'
+    ];
+    const csv = CSV_HEADERS.join(',') + '\r\n' + sample.join(',') + '\r\n';
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'CAP407_CSV_Template.csv';
+    a.click();
+  }
+
+  function parseCSVRows(text) {
+    const rows = [];
+    let row = [];
+    let cell = '';
+    let inQuotes = false;
+    const s = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (inQuotes) {
+        if (ch === '"' && s[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else if (ch === '"') {
+          inQuotes = false;
+        } else {
+          cell += ch;
+        }
+      } else {
+        if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ',') {
+          row.push(cell.trim());
+          cell = '';
+        } else if (ch === '\n') {
+          row.push(cell.trim());
+          if (row.some(c => c !== '')) rows.push(row);
+          row = [];
+          cell = '';
+        } else {
+          cell += ch;
+        }
+      }
+    }
+    if (cell.length > 0 || row.length > 0) {
+      row.push(cell.trim());
+      if (row.some(c => c !== '')) rows.push(row);
+    }
+    return rows;
+  }
+
+  function normalizeCSVDate(raw) {
+    const s = String(raw || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (m) {
+      const dd = m[1].padStart(2, '0');
+      const mm = m[2].padStart(2, '0');
+      let yyyy = m[3];
+      if (yyyy.length === 2) yyyy = (parseInt(yyyy, 10) > 70 ? '19' : '20') + yyyy;
+      return `${yyyy}-${mm}-${dd}`;
+    }
+    return s;
+  }
+
+  function importCSV(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const rows = parseCSVRows(ev.target.result);
+        if (rows.length < 2) {
+          alert('CSV file must have a header row and at least one flight row.');
+          return;
+        }
+
+        const headers = rows[0].map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+        const findCol = (...names) => headers.findIndex(h => names.includes(h));
+
+        const idx = {
+          date: findCol('date', 'flightdate'),
+          type: findCol('type', 'aircrafttype', 'aircraft'),
+          reg: findCol('registration', 'reg', 'tail'),
+          commander: findCol('commander', 'picname', 'captain'),
+          capacity: findCol('capacity', 'holdersoperatingcapacity', 'operatingcapacity', 'role'),
+          from: findCol('from', 'dep', 'departure', 'fromdep'),
+          times: findCol('times', 'time', 'blocktimes'),
+          to: findCol('to', 'arr', 'arrival', 'toarr'),
+          dayP1: findCol('dayp1', 'daypic', 'daypilotincommandp1'),
+          dayP2: findCol('dayp2', 'daycopilot', 'daycopilotp2'),
+          dayDual: findCol('daydual'),
+          ngtP1: findCol('nightp1', 'ngtp1', 'nightpic', 'nightpilotincommandp1'),
+          ngtP2: findCol('nightp2', 'ngtp2', 'nightcopilot', 'nightcopilotp2'),
+          ngtDual: findCol('nightdual', 'ngtdual'),
+          ifr: findCol('instrument', 'instrumentflying', 'ifr'),
+          spo: findCol('spo', 'spofnavfengrto', 'fnav', 'feng', 'rto'),
+          other: findCol('other', 'anyotherflying', 'otherflying'),
+          flightNo: findCol('flight', 'flightno', 'flightnumber', 'flt', 'fltno'),
+          fo: findCol('fo', 'firstofficer', 'copilotname', 'crew'),
+          remarks: findCol('remarks', 'remarkscertification', 'certification', 'notes')
+        };
+
+        if (idx.date === -1 || idx.from === -1 || idx.to === -1) {
+          alert('CSV headers must include at least Date, From, and To. Tap CSV Template to see the expected format.');
+          return;
+        }
+
+        const imported = [];
+        for (let r = 1; r < rows.length; r++) {
+          const cols = rows[r];
+          const get = i => (i >= 0 && i < cols.length) ? cols[i].trim() : '';
+          const dateVal = normalizeCSVDate(get(idx.date));
+          const fromVal = get(idx.from).toUpperCase();
+          const toVal = get(idx.to).toUpperCase();
+          if (!dateVal || (!fromVal && !toVal)) continue;
+
+          if (fromVal.includes('TOTAL') || toVal.includes('TOTAL')) continue;
+
+          imported.push({
+            id: crypto.randomUUID(),
+            updatedAt: Date.now(),
+            date: dateVal,
+            type: get(idx.type).toUpperCase(),
+            reg: get(idx.reg).toUpperCase(),
+            commander: (get(idx.commander) || 'SELF').toUpperCase(),
+            capacity: (get(idx.capacity) || 'P1').toUpperCase(),
+            from: fromVal,
+            times: get(idx.times),
+            to: toVal,
+            dayP1: parseMins(get(idx.dayP1)),
+            dayP2: parseMins(get(idx.dayP2)),
+            dayDual: parseMins(get(idx.dayDual)),
+            ngtP1: parseMins(get(idx.ngtP1)),
+            ngtP2: parseMins(get(idx.ngtP2)),
+            ngtDual: parseMins(get(idx.ngtDual)),
+            ifr: parseMins(get(idx.ifr)),
+            spo: parseMins(get(idx.spo)),
+            other: parseMins(get(idx.other)),
+            flightNo: get(idx.flightNo).toUpperCase(),
+            fo: get(idx.fo).toUpperCase(),
+            remarks: get(idx.remarks),
+            locked: false
+          });
+        }
+
+        if (!imported.length) {
+          alert('No valid flight rows found in the CSV file.');
+          return;
+        }
+
+        const beforeCount = flights.length;
+        const { merged } = mergeFlightArrays(flights, imported, deletedIds);
+        flights = merged;
+        persist(true);
+        closeSettings();
+        alert(`CSV merge complete: ${flights.length - beforeCount} new flight(s) added (${imported.length} rows processed, ${flights.length} total).`);
+      } catch (err) {
+        alert('Could not read CSV file. Ensure it is saved as standard comma-separated UTF-8 CSV.');
+      } finally {
+        e.target.value = '';
+      }
+    };
+    reader.readAsText(file);
   }
 
   function exportJSON() {
-    const blob = new Blob([JSON.stringify({ pilot, openingBF, flights }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ pilot, openingBF, flights, deletedIds: Array.from(deletedIds) }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `CAP407_Backup_${new Date().toISOString().split('T')[0]}.json`;
@@ -793,14 +1310,37 @@
     reader.onload = ev => {
       try {
         const data = JSON.parse(ev.target.result);
-        if (Array.isArray(data.flights)) {
-          flights = data.flights;
-          if (data.pilot) { pilot = { ...pilot, ...data.pilot }; localStorage.setItem(PILOT_KEY, JSON.stringify(pilot)); applyPaperSize(); }
-          if (data.openingBF) { openingBF = { ...defaultBF, ...data.openingBF }; localStorage.setItem(BF_KEY, JSON.stringify(openingBF)); }
-          persist();
-          closeSettings();
+        if (!Array.isArray(data.flights)) {
+          alert('Invalid backup file: no flights array found.');
+          return;
         }
-      } catch { alert('Invalid backup file.'); }
+
+        const beforeCount = flights.length;
+        const { merged } = mergeFlightArrays(flights, data.flights, deletedIds);
+        flights = merged;
+
+        if (data.pilot && (!pilot.name || pilot.name === 'PILOT NAME')) {
+          pilot = { ...pilot, ...data.pilot };
+          localStorage.setItem(PILOT_KEY, JSON.stringify(pilot));
+          applyPaperSize();
+        }
+
+        if (data.openingBF) {
+          const localBFZero = Object.values(openingBF).every(v => !Number(v));
+          if (localBFZero) {
+            openingBF = { ...defaultBF, ...data.openingBF };
+            localStorage.setItem(BF_KEY, JSON.stringify(openingBF));
+          }
+        }
+
+        persist(true);
+        closeSettings();
+        alert(`Merge complete: ${flights.length - beforeCount} new flight(s) added (${flights.length} total).`);
+      } catch {
+        alert('Invalid backup file.');
+      } finally {
+        e.target.value = '';
+      }
     };
     reader.readAsText(file);
   }
@@ -850,7 +1390,7 @@
             <td>${fmtMins(f.ifr)}</td>
             <td class="dashed-col">${fmtMins(f.spo)}</td>
             <td>${fmtMins(f.other)}</td>
-            <td class="left">${esc(f.remarks)}</td>
+            <td class="left">${esc(buildPrintedRemarks(f))}</td>
           </tr>`;
         } else {
           rows += `<tr>
@@ -938,6 +1478,12 @@
   applyPaperSize();
   refreshAutocomplete();
   renderList();
+  if (syncCfg.url && syncCfg.token) {
+    pullFromCloud(false);
+  }
+  window.addEventListener('online', () => {
+    if (syncCfg.url && syncCfg.token) pullFromCloud(false);
+  });
 </script>
 </body>
 </html>
