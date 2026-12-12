@@ -3872,6 +3872,48 @@
     document.getElementById('settings-modal').classList.remove('open');
   }
 
+  function collectBFChangeLines(prevBF, nextBF, prevTypeBF, nextTypeBF, prevSimBF, nextSimBF) {
+    const changes = [];
+    const bfLabels = [
+      ['dP1', 'Day P1'],
+      ['dP2', 'Day P2'],
+      ['dDual', 'Day Dual'],
+      ['nP1', 'Night P1'],
+      ['nP2', 'Night P2'],
+      ['nDual', 'Night Dual'],
+      ['ifr', 'Instrument'],
+      ['spo', 'SPO / F/Nav / RTO'],
+      ['other', 'Any Other Flying']
+    ];
+    bfLabels.forEach(([key, label]) => {
+      const before = toSafeMins(prevBF[key]);
+      const after = toSafeMins(nextBF[key]);
+      if (before !== after) {
+        changes.push(`• ${label}: ${fmtMinsZero(before)} → ${fmtMinsZero(after)}`);
+      }
+    });
+
+    const typeKeys = Array.from(new Set([
+      ...Object.keys(prevTypeBF || {}),
+      ...Object.keys(nextTypeBF || {})
+    ])).sort();
+    typeKeys.forEach(tKey => {
+      const before = toSafeMins(prevTypeBF[tKey]);
+      const after = toSafeMins(nextTypeBF[tKey]);
+      if (before !== after) {
+        changes.push(`• Type B/F (${tKey}): ${fmtMinsZero(before)} → ${fmtMinsZero(after)}`);
+      }
+    });
+
+    const beforeSim = toSafeMins(prevSimBF);
+    const afterSim = toSafeMins(nextSimBF);
+    if (beforeSim !== afterSim) {
+      changes.push(`• Opening Simulator Time: ${fmtMinsZero(beforeSim)} → ${fmtMinsZero(afterSim)}`);
+    }
+
+    return changes;
+  }
+
   function saveSettings() {
     const incompleteExpiry = findIncompleteExpiryRow();
     if (incompleteExpiry) {
@@ -3879,6 +3921,33 @@
       const targetEl = incompleteExpiry.missing === 'date' ? incompleteExpiry.dateEl : incompleteExpiry.labelEl;
       if (targetEl) targetEl.focus();
       return;
+    }
+
+    const prevBF = sanitizeBF(openingBF);
+    const prevTypeBF = sanitizeTypeBF(pilot.typeBF);
+    const prevSimBF = toSafeMins(pilot.simBF);
+
+    const nextTypeBF = collectTypeBFRows();
+    const nextExpiries = collectExpiryRows();
+    const nextSimBF = parseMins(document.getElementById('bf-sim').value);
+    const nextOpeningBF = sanitizeBF({
+      dP1: parseMins(document.getElementById('bf-dayP1').value),
+      dP2: parseMins(document.getElementById('bf-dayP2').value),
+      dDual: parseMins(document.getElementById('bf-dayDual').value),
+      nP1: parseMins(document.getElementById('bf-ngtP1').value),
+      nP2: parseMins(document.getElementById('bf-ngtP2').value),
+      nDual: parseMins(document.getElementById('bf-ngtDual').value),
+      ifr: parseMins(document.getElementById('bf-ifr').value),
+      spo: parseMins(document.getElementById('bf-spo').value),
+      other: parseMins(document.getElementById('bf-other').value)
+    });
+
+    const bfChanges = collectBFChangeLines(prevBF, nextOpeningBF, prevTypeBF, nextTypeBF, prevSimBF, nextSimBF);
+    if (bfChanges.length > 0) {
+      const confirmMsg = `Confirm changes to Opening Hours Brought Forward:\n\n${bfChanges.join('\n')}\n\nSave these changes?`;
+      if (!confirm(confirmMsg)) {
+        return;
+      }
     }
 
     const prevSnap = settingsSnapshot(pilot, openingBF);
@@ -3891,20 +3960,10 @@
     themePref = document.getElementById('s-theme').value || 'auto';
     localStorage.setItem(THEME_KEY, themePref);
     applyTheme();
-    pilot.typeBF = collectTypeBFRows();
-    pilot.expiries = collectExpiryRows();
-    pilot.simBF = parseMins(document.getElementById('bf-sim').value);
-    openingBF = sanitizeBF({
-      dP1: parseMins(document.getElementById('bf-dayP1').value),
-      dP2: parseMins(document.getElementById('bf-dayP2').value),
-      dDual: parseMins(document.getElementById('bf-dayDual').value),
-      nP1: parseMins(document.getElementById('bf-ngtP1').value),
-      nP2: parseMins(document.getElementById('bf-ngtP2').value),
-      nDual: parseMins(document.getElementById('bf-ngtDual').value),
-      ifr: parseMins(document.getElementById('bf-ifr').value),
-      spo: parseMins(document.getElementById('bf-spo').value),
-      other: parseMins(document.getElementById('bf-other').value)
-    });
+    pilot.typeBF = nextTypeBF;
+    pilot.expiries = nextExpiries;
+    pilot.simBF = nextSimBF;
+    openingBF = nextOpeningBF;
 
     const nextSnap = settingsSnapshot(pilot, openingBF);
     if (nextSnap !== prevSnap) {
