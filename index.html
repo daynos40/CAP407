@@ -388,6 +388,12 @@
       padding: 12px;
       margin-bottom: 12px;
     }
+    .filter-top-row {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 8px;
+    }
     .filter-controls {
       display: grid;
       grid-template-columns: minmax(165px, 210px) 1fr;
@@ -737,6 +743,12 @@
     </div>
 
     <div class="filter-bar">
+      <div class="filter-top-row">
+        <div class="mini-mode-toggle" role="tablist" aria-label="Switch between Flights and Simulator">
+          <button type="button" class="mini-mode-btn active" data-mode="flights" role="tab" aria-selected="true" onclick="setHomeTab('flights')">Flights</button>
+          <button type="button" class="mini-mode-btn" data-mode="sim" role="tab" aria-selected="false" onclick="setHomeTab('sim')">Sim</button>
+        </div>
+      </div>
       <div class="filter-controls">
         <div class="filter-field">
           <label for="home-year-filter">View / Year</label>
@@ -773,10 +785,6 @@
         <span id="flight-list-meta" class="filter-meta"></span>
         <div class="filter-meta-actions">
           <button type="button" id="btn-reset-filters" class="btn-outline btn-xs" onclick="resetHomeFilters()" style="display:none;">Reset</button>
-          <div class="mini-mode-toggle" role="tablist" aria-label="Switch between Flights and Simulator">
-            <button type="button" class="mini-mode-btn active" data-mode="flights" role="tab" aria-selected="true" onclick="setHomeTab('flights')">Flights</button>
-            <button type="button" class="mini-mode-btn" data-mode="sim" role="tab" aria-selected="false" onclick="setHomeTab('sim')">Sim</button>
-          </div>
         </div>
       </div>
     </div>
@@ -794,6 +802,12 @@
     </div>
 
     <div class="filter-bar">
+      <div class="filter-top-row">
+        <div class="mini-mode-toggle" role="tablist" aria-label="Switch between Flights and Simulator">
+          <button type="button" class="mini-mode-btn" data-mode="flights" role="tab" aria-selected="false" onclick="setHomeTab('flights')">Flights</button>
+          <button type="button" class="mini-mode-btn active" data-mode="sim" role="tab" aria-selected="true" onclick="setHomeTab('sim')">Sim</button>
+        </div>
+      </div>
       <div class="sim-view-bar">
         <div class="filter-field">
           <label for="sim-view-filter">View</label>
@@ -805,12 +819,6 @@
       </div>
       <div class="filter-meta-row">
         <span id="sim-list-meta" class="filter-meta"></span>
-        <div class="filter-meta-actions">
-          <div class="mini-mode-toggle" role="tablist" aria-label="Switch between Flights and Simulator">
-            <button type="button" class="mini-mode-btn" data-mode="flights" role="tab" aria-selected="false" onclick="setHomeTab('flights')">Flights</button>
-            <button type="button" class="mini-mode-btn active" data-mode="sim" role="tab" aria-selected="true" onclick="setHomeTab('sim')">Sim</button>
-          </div>
-        </div>
       </div>
     </div>
 
@@ -1229,133 +1237,110 @@
     LGW: [51.1537, -0.1821],  EGKK: [51.1537, -0.1821]
   };
 
-  // Airport -> Country lookup (IATA & ICAO) for Flight Analytics
-  const AIRPORT_COUNTRY = {
+  // Canonical [IATA, ICAO, Country] directory for Flight Analytics (merges 3-letter IATA & 4-letter ICAO)
+  const AIRPORT_DIRECTORY = [
     // Trinidad & Tobago
-    POS: 'Trinidad & Tobago', TTPP: 'Trinidad & Tobago',
-    TAB: 'Trinidad & Tobago', TTCP: 'Trinidad & Tobago',
+    ['POS', 'TTPP', 'Trinidad & Tobago'], ['TAB', 'TTCP', 'Trinidad & Tobago'],
     // Barbados
-    BGI: 'Barbados', TBPB: 'Barbados',
-    // Guyana
-    GEO: 'Guyana', SYCJ: 'Guyana', OGL: 'Guyana', SYEC: 'Guyana',
-    // Suriname
-    PBM: 'Suriname', SMJP: 'Suriname', ORG: 'Suriname', SMZO: 'Suriname',
-    // French Guiana
-    CAY: 'French Guiana', SOCA: 'French Guiana',
-    // Martinique & Guadeloupe & St. Barts
-    FDF: 'Martinique', TFFF: 'Martinique',
-    PTP: 'Guadeloupe', TFFR: 'Guadeloupe',
-    SBH: 'St. Barthélemy', TFFJ: 'St. Barthélemy',
-    SFG: 'Saint Martin', TFFG: 'Saint Martin',
+    ['BGI', 'TBPB', 'Barbados'],
+    // Guyana & Suriname & French Guiana
+    ['GEO', 'SYCJ', 'Guyana'], ['OGL', 'SYEC', 'Guyana'],
+    ['PBM', 'SMJP', 'Suriname'], ['ORG', 'SMZO', 'Suriname'],
+    ['CAY', 'SOCA', 'French Guiana'],
+    // French Antilles
+    ['FDF', 'TFFF', 'Martinique'], ['PTP', 'TFFR', 'Guadeloupe'],
+    ['SBH', 'TFFJ', 'St. Barthélemy'], ['SFG', 'TFFG', 'Saint Martin'],
     // St. Vincent & the Grenadines
-    SVD: 'St. Vincent & the Grenadines', TVSA: 'St. Vincent & the Grenadines',
-    BQU: 'St. Vincent & the Grenadines', TVSB: 'St. Vincent & the Grenadines',
-    CIW: 'St. Vincent & the Grenadines', TVSC: 'St. Vincent & the Grenadines',
-    MQS: 'St. Vincent & the Grenadines', TVSM: 'St. Vincent & the Grenadines',
-    UNI: 'St. Vincent & the Grenadines', TVSU: 'St. Vincent & the Grenadines',
-    // Grenada
-    GND: 'Grenada', TGPY: 'Grenada', CRU: 'Grenada', TGPZ: 'Grenada',
-    // Saint Lucia
-    UVF: 'Saint Lucia', TLPL: 'Saint Lucia', SLU: 'Saint Lucia', TLPC: 'Saint Lucia',
-    // Antigua & Barbuda
-    ANU: 'Antigua & Barbuda', TAPA: 'Antigua & Barbuda', BBQ: 'Antigua & Barbuda', TAPH: 'Antigua & Barbuda',
-    // St. Kitts & Nevis
-    SKB: 'St. Kitts & Nevis', TKPK: 'St. Kitts & Nevis', NEV: 'St. Kitts & Nevis', TKPN: 'St. Kitts & Nevis',
-    // Dominica
-    DOM: 'Dominica', TDPD: 'Dominica', DCF: 'Dominica', TDCF: 'Dominica',
-    // Montserrat
-    MNI: 'Montserrat', TRPG: 'Montserrat',
-    // Anguilla & British Virgin Islands & US Virgin Islands
-    AXA: 'Anguilla', TQPF: 'Anguilla',
-    EIS: 'British Virgin Islands', TUPJ: 'British Virgin Islands',
-    VIJ: 'British Virgin Islands', TUPW: 'British Virgin Islands',
-    STT: 'US Virgin Islands', TIST: 'US Virgin Islands',
-    STX: 'US Virgin Islands', TISX: 'US Virgin Islands',
+    ['SVD', 'TVSA', 'St. Vincent & the Grenadines'], ['BQU', 'TVSB', 'St. Vincent & the Grenadines'],
+    ['CIW', 'TVSC', 'St. Vincent & the Grenadines'], ['MQS', 'TVSM', 'St. Vincent & the Grenadines'],
+    ['UNI', 'TVSU', 'St. Vincent & the Grenadines'],
+    // Grenada, Saint Lucia, Antigua & Barbuda, St. Kitts & Nevis, Dominica, Montserrat
+    ['GND', 'TGPY', 'Grenada'], ['CRU', 'TGPZ', 'Grenada'],
+    ['UVF', 'TLPL', 'Saint Lucia'], ['SLU', 'TLPC', 'Saint Lucia'],
+    ['ANU', 'TAPA', 'Antigua & Barbuda'], ['BBQ', 'TAPH', 'Antigua & Barbuda'],
+    ['SKB', 'TKPK', 'St. Kitts & Nevis'], ['NEV', 'TKPN', 'St. Kitts & Nevis'],
+    ['DOM', 'TDPD', 'Dominica'], ['DCF', 'TDCF', 'Dominica'],
+    ['MNI', 'TRPG', 'Montserrat'],
+    // Anguilla, BVI, USVI
+    ['AXA', 'TQPF', 'Anguilla'],
+    ['EIS', 'TUPJ', 'British Virgin Islands'], ['VIJ', 'TUPW', 'British Virgin Islands'],
+    ['STT', 'TIST', 'US Virgin Islands'], ['STX', 'TISX', 'US Virgin Islands'],
     // Dutch Caribbean
-    CUR: 'Curaçao', TNCC: 'Curaçao',
-    AUA: 'Aruba', TNCA: 'Aruba',
-    BON: 'Bonaire', TNCB: 'Bonaire',
-    SXM: 'Sint Maarten', TNCM: 'Sint Maarten',
-    EUX: 'Sint Eustatius', TNCE: 'Sint Eustatius',
-    SAB: 'Saba', TNCS: 'Saba',
-    // Jamaica
-    KIN: 'Jamaica', MKJP: 'Jamaica', MBJ: 'Jamaica', MKJS: 'Jamaica', OCJ: 'Jamaica', MKBS: 'Jamaica',
-    // Bahamas
-    NAS: 'Bahamas', MYNN: 'Bahamas', FPO: 'Bahamas', MYGF: 'Bahamas',
-    GGT: 'Bahamas', MYEF: 'Bahamas', ELH: 'Bahamas', MYEH: 'Bahamas', MHH: 'Bahamas', MYAM: 'Bahamas',
-    // Cuba
-    HAV: 'Cuba', MUHA: 'Cuba', VRA: 'Cuba', MUVR: 'Cuba', SCU: 'Cuba', MUCU: 'Cuba', HOG: 'Cuba', MUHG: 'Cuba',
-    // Dominican Republic
-    SDQ: 'Dominican Republic', MDSD: 'Dominican Republic', PUJ: 'Dominican Republic', MDPC: 'Dominican Republic',
-    STI: 'Dominican Republic', MDST: 'Dominican Republic', POP: 'Dominican Republic', MDPP: 'Dominican Republic',
-    LRM: 'Dominican Republic', MDLR: 'Dominican Republic',
-    // Puerto Rico
-    SJU: 'Puerto Rico', TJSJ: 'Puerto Rico', BQN: 'Puerto Rico', TJBQ: 'Puerto Rico', PSE: 'Puerto Rico', TJPS: 'Puerto Rico',
+    ['CUR', 'TNCC', 'Curaçao'], ['AUA', 'TNCA', 'Aruba'], ['BON', 'TNCB', 'Bonaire'],
+    ['SXM', 'TNCM', 'Sint Maarten'], ['EUX', 'TNCE', 'Sint Eustatius'], ['SAB', 'TNCS', 'Saba'],
+    // Jamaica, Bahamas, Cuba, Dominican Republic, Puerto Rico
+    ['KIN', 'MKJP', 'Jamaica'], ['MBJ', 'MKJS', 'Jamaica'], ['OCJ', 'MKBS', 'Jamaica'],
+    ['NAS', 'MYNN', 'Bahamas'], ['FPO', 'MYGF', 'Bahamas'], ['GGT', 'MYEF', 'Bahamas'],
+    ['ELH', 'MYEH', 'Bahamas'], ['MHH', 'MYAM', 'Bahamas'],
+    ['HAV', 'MUHA', 'Cuba'], ['VRA', 'MUVR', 'Cuba'], ['SCU', 'MUCU', 'Cuba'], ['HOG', 'MUHG', 'Cuba'],
+    ['SDQ', 'MDSD', 'Dominican Republic'], ['PUJ', 'MDPC', 'Dominican Republic'],
+    ['STI', 'MDST', 'Dominican Republic'], ['POP', 'MDPP', 'Dominican Republic'], ['LRM', 'MDLR', 'Dominican Republic'],
+    ['SJU', 'TJSJ', 'Puerto Rico'], ['BQN', 'TJBQ', 'Puerto Rico'], ['PSE', 'TJPS', 'Puerto Rico'],
     // Haiti, Cayman Islands, Turks & Caicos, Bermuda
-    PAP: 'Haiti', MTPP: 'Haiti', CAP: 'Haiti', MTCH: 'Haiti',
-    GCM: 'Cayman Islands', MWCR: 'Cayman Islands', CYB: 'Cayman Islands', MWCB: 'Cayman Islands',
-    PLS: 'Turks & Caicos', MBPV: 'Turks & Caicos',
-    BDA: 'Bermuda', TXKF: 'Bermuda',
+    ['PAP', 'MTPP', 'Haiti'], ['CAP', 'MTCH', 'Haiti'],
+    ['GCM', 'MWCR', 'Cayman Islands'], ['CYB', 'MWCB', 'Cayman Islands'],
+    ['PLS', 'MBPV', 'Turks & Caicos'], ['BDA', 'TXKF', 'Bermuda'],
     // United States
-    MIA: 'United States', KMIA: 'United States', FLL: 'United States', KFLL: 'United States',
-    MCO: 'United States', KMCO: 'United States', TPA: 'United States', KTPA: 'United States',
-    PBI: 'United States', KPBI: 'United States', RSW: 'United States', KRSW: 'United States',
-    JAX: 'United States', KJAX: 'United States',
-    JFK: 'United States', KJFK: 'United States', EWR: 'United States', KEWR: 'United States',
-    LGA: 'United States', KLGA: 'United States', BOS: 'United States', KBOS: 'United States',
-    IAD: 'United States', KIAD: 'United States', DCA: 'United States', KDCA: 'United States',
-    BWI: 'United States', KBWI: 'United States', PHL: 'United States', KPHL: 'United States',
-    CLT: 'United States', KCLT: 'United States', ATL: 'United States', KATL: 'United States',
-    IAH: 'United States', KIAH: 'United States', HOU: 'United States', KHOU: 'United States',
-    DFW: 'United States', KDFW: 'United States', ORD: 'United States', KORD: 'United States',
-    MDW: 'United States', KMDW: 'United States', LAX: 'United States', KLAX: 'United States',
-    SFO: 'United States', KSFO: 'United States', LAS: 'United States', KLAS: 'United States',
-    SEA: 'United States', KSEA: 'United States', DEN: 'United States', KDEN: 'United States',
-    PHX: 'United States', KPHX: 'United States', MSP: 'United States', KMSP: 'United States',
-    DTW: 'United States', KDTW: 'United States', MSY: 'United States', KMSY: 'United States',
-    AUS: 'United States', KAUS: 'United States', SAN: 'United States', KSAN: 'United States',
-    SLC: 'United States', KSLC: 'United States', RDU: 'United States', KRDU: 'United States',
-    BNA: 'United States', KBNA: 'United States',
+    ['MIA', 'KMIA', 'United States'], ['FLL', 'KFLL', 'United States'], ['MCO', 'KMCO', 'United States'],
+    ['TPA', 'KTPA', 'United States'], ['PBI', 'KPBI', 'United States'], ['RSW', 'KRSW', 'United States'],
+    ['JAX', 'KJAX', 'United States'], ['JFK', 'KJFK', 'United States'], ['EWR', 'KEWR', 'United States'],
+    ['LGA', 'KLGA', 'United States'], ['BOS', 'KBOS', 'United States'], ['IAD', 'KIAD', 'United States'],
+    ['DCA', 'KDCA', 'United States'], ['BWI', 'KBWI', 'United States'], ['PHL', 'KPHL', 'United States'],
+    ['CLT', 'KCLT', 'United States'], ['ATL', 'KATL', 'United States'], ['IAH', 'KIAH', 'United States'],
+    ['HOU', 'KHOU', 'United States'], ['DFW', 'KDFW', 'United States'], ['ORD', 'KORD', 'United States'],
+    ['MDW', 'KMDW', 'United States'], ['LAX', 'KLAX', 'United States'], ['SFO', 'KSFO', 'United States'],
+    ['LAS', 'KLAS', 'United States'], ['SEA', 'KSEA', 'United States'], ['DEN', 'KDEN', 'United States'],
+    ['PHX', 'KPHX', 'United States'], ['MSP', 'KMSP', 'United States'], ['DTW', 'KDTW', 'United States'],
+    ['MSY', 'KMSY', 'United States'], ['AUS', 'KAUS', 'United States'], ['SAN', 'KSAN', 'United States'],
+    ['SLC', 'KSLC', 'United States'], ['RDU', 'KRDU', 'United States'], ['BNA', 'KBNA', 'United States'],
     // Canada
-    YYZ: 'Canada', CYYZ: 'Canada', YUL: 'Canada', CYUL: 'Canada', YOW: 'Canada', CYOW: 'Canada',
-    YVR: 'Canada', CYVR: 'Canada', YYC: 'Canada', CYYC: 'Canada', YEG: 'Canada', CYEG: 'Canada',
-    YHZ: 'Canada', CYHZ: 'Canada', YWG: 'Canada', CYWG: 'Canada', YQB: 'Canada', CYQB: 'Canada',
-    YHM: 'Canada', CYHM: 'Canada',
+    ['YYZ', 'CYYZ', 'Canada'], ['YUL', 'CYUL', 'Canada'], ['YOW', 'CYOW', 'Canada'],
+    ['YVR', 'CYVR', 'Canada'], ['YYC', 'CYYC', 'Canada'], ['YEG', 'CYEG', 'Canada'],
+    ['YHZ', 'CYHZ', 'Canada'], ['YWG', 'CYWG', 'Canada'], ['YQB', 'CYQB', 'Canada'], ['YHM', 'CYHM', 'Canada'],
     // United Kingdom & Ireland
-    LHR: 'United Kingdom', EGLL: 'United Kingdom', LGW: 'United Kingdom', EGKK: 'United Kingdom',
-    STN: 'United Kingdom', EGSS: 'United Kingdom', LTN: 'United Kingdom', EGGW: 'United Kingdom',
-    MAN: 'United Kingdom', EGCC: 'United Kingdom', BHX: 'United Kingdom', EGBB: 'United Kingdom',
-    EDI: 'United Kingdom', EGPH: 'United Kingdom', GLA: 'United Kingdom', EGPF: 'United Kingdom',
-    BRS: 'United Kingdom', EGGD: 'United Kingdom', BFS: 'United Kingdom', EGAA: 'United Kingdom',
-    DUB: 'Ireland', EIDW: 'Ireland',
+    ['LHR', 'EGLL', 'United Kingdom'], ['LGW', 'EGKK', 'United Kingdom'], ['STN', 'EGSS', 'United Kingdom'],
+    ['LTN', 'EGGW', 'United Kingdom'], ['MAN', 'EGCC', 'United Kingdom'], ['BHX', 'EGBB', 'United Kingdom'],
+    ['EDI', 'EGPH', 'United Kingdom'], ['GLA', 'EGPF', 'United Kingdom'], ['BRS', 'EGGD', 'United Kingdom'],
+    ['BFS', 'EGAA', 'United Kingdom'], ['DUB', 'EIDW', 'Ireland'],
     // Europe
-    AMS: 'Netherlands', EHAM: 'Netherlands', CDG: 'France', LFPG: 'France', ORY: 'France', LFPO: 'France',
-    FRA: 'Germany', EDDF: 'Germany', MUC: 'Germany', EDDM: 'Germany',
-    MAD: 'Spain', LEMD: 'Spain', BCN: 'Spain', LEBL: 'Spain',
-    LIS: 'Portugal', LPPT: 'Portugal', FCO: 'Italy', LIRF: 'Italy', MXP: 'Italy', LIMC: 'Italy',
-    ZRH: 'Switzerland', LSZH: 'Switzerland', GVA: 'Switzerland', LSGG: 'Switzerland',
-    BRU: 'Belgium', EBBR: 'Belgium', VIE: 'Austria', LOWW: 'Austria',
-    CPH: 'Denmark', EKCH: 'Denmark', OSL: 'Norway', ENGM: 'Norway', ARN: 'Sweden', ESSA: 'Sweden',
-    ATH: 'Greece', LGAV: 'Greece', IST: 'Turkey', LTFM: 'Turkey',
+    ['AMS', 'EHAM', 'Netherlands'], ['CDG', 'LFPG', 'France'], ['ORY', 'LFPO', 'France'],
+    ['FRA', 'EDDF', 'Germany'], ['MUC', 'EDDM', 'Germany'], ['MAD', 'LEMD', 'Spain'], ['BCN', 'LEBL', 'Spain'],
+    ['LIS', 'LPPT', 'Portugal'], ['FCO', 'LIRF', 'Italy'], ['MXP', 'LIMC', 'Italy'],
+    ['ZRH', 'LSZH', 'Switzerland'], ['GVA', 'LSGG', 'Switzerland'], ['BRU', 'EBBR', 'Belgium'],
+    ['VIE', 'LOWW', 'Austria'], ['CPH', 'EKCH', 'Denmark'], ['OSL', 'ENGM', 'Norway'],
+    ['ARN', 'ESSA', 'Sweden'], ['ATH', 'LGAV', 'Greece'], ['IST', 'LTFM', 'Turkey'],
     // Central & South America
-    CCS: 'Venezuela', SVMI: 'Venezuela', PMV: 'Venezuela', SVMG: 'Venezuela',
-    BOG: 'Colombia', SKBO: 'Colombia', CTG: 'Colombia', SKCG: 'Colombia', MDE: 'Colombia', SKRG: 'Colombia',
-    BAQ: 'Colombia', SKBQ: 'Colombia', CLO: 'Colombia', SKCL: 'Colombia',
-    PTY: 'Panama', MPTO: 'Panama', SJO: 'Costa Rica', MROC: 'Costa Rica', LIR: 'Costa Rica', MRLB: 'Costa Rica',
-    BZE: 'Belize', MZBZ: 'Belize', GUA: 'Guatemala', MGGT: 'Guatemala', SAL: 'El Salvador', MSLP: 'El Salvador',
-    MEX: 'Mexico', MMMX: 'Mexico', CUN: 'Mexico', MMUN: 'Mexico', GDL: 'Mexico', MMGL: 'Mexico', MTY: 'Mexico', MMMY: 'Mexico',
-    LIM: 'Peru', SPJC: 'Peru', UIO: 'Ecuador', SEQM: 'Ecuador', GYE: 'Ecuador', SEGU: 'Ecuador',
-    GRU: 'Brazil', SBGR: 'Brazil', GIG: 'Brazil', SBGL: 'Brazil', BSB: 'Brazil', SBBR: 'Brazil',
-    EZE: 'Argentina', SAEZ: 'Argentina', SCL: 'Chile', SCEL: 'Chile', MVD: 'Uruguay', SUMU: 'Uruguay',
+    ['CCS', 'SVMI', 'Venezuela'], ['PMV', 'SVMG', 'Venezuela'],
+    ['BOG', 'SKBO', 'Colombia'], ['CTG', 'SKCG', 'Colombia'], ['MDE', 'SKRG', 'Colombia'],
+    ['BAQ', 'SKBQ', 'Colombia'], ['CLO', 'SKCL', 'Colombia'],
+    ['PTY', 'MPTO', 'Panama'], ['SJO', 'MROC', 'Costa Rica'], ['LIR', 'MRLB', 'Costa Rica'],
+    ['BZE', 'MZBZ', 'Belize'], ['GUA', 'MGGT', 'Guatemala'], ['SAL', 'MSLP', 'El Salvador'],
+    ['MEX', 'MMMX', 'Mexico'], ['CUN', 'MMUN', 'Mexico'], ['GDL', 'MMGL', 'Mexico'], ['MTY', 'MMMY', 'Mexico'],
+    ['LIM', 'SPJC', 'Peru'], ['UIO', 'SEQM', 'Ecuador'], ['GYE', 'SEGU', 'Ecuador'],
+    ['GRU', 'SBGR', 'Brazil'], ['GIG', 'SBGL', 'Brazil'], ['BSB', 'SBBR', 'Brazil'],
+    ['EZE', 'SAEZ', 'Argentina'], ['SCL', 'SCEL', 'Chile'], ['MVD', 'SUMU', 'Uruguay'],
     // Middle East, Africa, Asia-Pacific
-    DXB: 'United Arab Emirates', OMDB: 'United Arab Emirates', AUH: 'United Arab Emirates', OMAA: 'United Arab Emirates',
-    DOH: 'Qatar', OTHH: 'Qatar', JNB: 'South Africa', FAOR: 'South Africa', CPT: 'South Africa', FACT: 'South Africa',
-    LOS: 'Nigeria', DNMM: 'Nigeria', ACC: 'Ghana', DGAA: 'Ghana', NBO: 'Kenya', HKJK: 'Kenya',
-    CAI: 'Egypt', HECA: 'Egypt', SIN: 'Singapore', WSSS: 'Singapore', HKG: 'Hong Kong', VHHH: 'Hong Kong',
-    NRT: 'Japan', RJAA: 'Japan', HND: 'Japan', RJTT: 'Japan', ICN: 'South Korea', RKSI: 'South Korea',
-    SYD: 'Australia', YSSY: 'Australia', MEL: 'Australia', YMML: 'Australia', AKL: 'New Zealand', NZAA: 'New Zealand',
-    DEL: 'India', VIDP: 'India', BOM: 'India', VABB: 'India'
-  };
+    ['DXB', 'OMDB', 'United Arab Emirates'], ['AUH', 'OMAA', 'United Arab Emirates'], ['DOH', 'OTHH', 'Qatar'],
+    ['JNB', 'FAOR', 'South Africa'], ['CPT', 'FACT', 'South Africa'], ['LOS', 'DNMM', 'Nigeria'],
+    ['ACC', 'DGAA', 'Ghana'], ['NBO', 'HKJK', 'Kenya'], ['CAI', 'HECA', 'Egypt'],
+    ['SIN', 'WSSS', 'Singapore'], ['HKG', 'VHHH', 'Hong Kong'], ['NRT', 'RJAA', 'Japan'],
+    ['HND', 'RJTT', 'Japan'], ['ICN', 'RKSI', 'South Korea'], ['SYD', 'YSSY', 'Australia'],
+    ['MEL', 'YMML', 'Australia'], ['AKL', 'NZAA', 'New Zealand'], ['DEL', 'VIDP', 'India'], ['BOM', 'VABB', 'India']
+  ];
+
+  const AIRPORT_COUNTRY = {};
+  const AIRPORT_CANONICAL = {};
+  AIRPORT_DIRECTORY.forEach(([iata, icao, country]) => {
+    const info = { key: iata, iata, icao, country };
+    if (iata) {
+      AIRPORT_COUNTRY[iata] = country;
+      AIRPORT_CANONICAL[iata] = info;
+    }
+    if (icao) {
+      AIRPORT_COUNTRY[icao] = country;
+      AIRPORT_CANONICAL[icao] = info;
+    }
+  });
 
   function resolveAirportCountry(rawCode) {
     const code = String(rawCode || '').trim().toUpperCase();
@@ -1385,6 +1370,46 @@
       if (code[0] === 'Y') return 'Australia';
     }
     return '';
+  }
+
+  function resolveAirportIdentity(rawCode, seenCodesSet = null) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) return null;
+    if (AIRPORT_CANONICAL[code]) return AIRPORT_CANONICAL[code];
+    // Handle US K-prefix (e.g. KSRQ <-> SRQ) and Canadian C-prefix (e.g. CYOW <-> YOW)
+    if (/^K[A-Z]{3}$/.test(code)) {
+      const iata = code.slice(1);
+      return { key: iata, iata, icao: code, country: 'United States' };
+    }
+    if (/^CY[A-Z]{2}$/.test(code)) {
+      const iata = code.slice(1);
+      return { key: iata, iata, icao: code, country: 'Canada' };
+    }
+    if (/^[A-Z]{3}$/.test(code) && seenCodesSet) {
+      if (seenCodesSet.has('K' + code)) {
+        return { key: code, iata: code, icao: 'K' + code, country: 'United States' };
+      }
+      if (code[0] === 'Y' && seenCodesSet.has('C' + code)) {
+        return { key: code, iata: code, icao: 'C' + code, country: 'Canada' };
+      }
+    }
+    return {
+      key: code,
+      iata: code.length === 3 ? code : '',
+      icao: code.length === 4 ? code : '',
+      country: resolveAirportCountry(code)
+    };
+  }
+
+  function formatAirportAnalyticsLabel(ap) {
+    const used = Array.from(ap.usedCodes || []);
+    if (used.length > 1) {
+      if (ap.iata && ap.icao && ap.usedCodes.has(ap.iata) && ap.usedCodes.has(ap.icao)) {
+        return `${ap.iata} / ${ap.icao}`;
+      }
+      return used.sort((a, b) => a.length - b.length || a.localeCompare(b)).join(' / ');
+    }
+    return used[0] || ap.key;
   }
 
   function toSafeMins(val) {
@@ -1636,7 +1661,9 @@
   let homeSearchQuery = '';
   let simViewFilter = 'last12';
   let printSection = 'flights';
-  let lastFlightAnalytics = { airports: [], countries: [], fos: [] };
+  let analyticsRange = 'all';
+  let activeAnalyticsCategory = null;
+  let lastFlightAnalytics = { airports: [], countries: [], fos: [], flightNos: [], flightCount: 0, rangeLabel: 'All Time' };
 
   function setSyncStatus(msg, cls = '') {
     const el = document.getElementById('sync-status');
@@ -2779,7 +2806,7 @@
   function setHomeTab(tab) {
     homeTab = (tab === 'sim') ? 'sim' : 'flights';
     const isSim = (homeTab === 'sim');
-    document.querySelectorAll('.mini-mode-btn').forEach(btn => {
+    document.querySelectorAll('.mini-mode-btn[data-mode]').forEach(btn => {
       const active = btn.dataset.mode === homeTab;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-selected', String(active));
@@ -3037,6 +3064,267 @@
     }
   }
 
+  function getAnalyticsRangeLabel(range = analyticsRange) {
+    if (range === 'ytd') return `${new Date().getFullYear()} YTD`;
+    if (range === '12m') return 'Last 12 Months';
+    return 'All Time';
+  }
+
+  function renderAnalyticsRangeToggle() {
+    const opts = [
+      { id: 'ytd', label: 'YTD' },
+      { id: '12m', label: '12M' },
+      { id: 'all', label: 'ALL' }
+    ];
+    return `
+      <div class="mini-mode-toggle" role="tablist" aria-label="Filter flight analytics timeframe">
+        ${opts.map(o => `<button type="button" class="mini-mode-btn ${analyticsRange === o.id ? 'active' : ''}" role="tab" aria-selected="${analyticsRange === o.id}" onclick="setAnalyticsRange('${o.id}')">${o.label}</button>`).join('')}
+      </div>
+    `;
+  }
+
+  function computeFlightAnalytics(range = analyticsRange) {
+    const now = new Date();
+    const todayUtcMs = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const curYear = String(now.getFullYear());
+    const dayMs = 86400000;
+
+    const byAirport = new Map();
+    const byCountry = new Map();
+    const byFo = new Map();
+    const byFlightNo = new Map();
+    let flightCount = 0;
+
+    const scopedFlights = flights.filter(f => {
+      if (range === 'ytd') return getFlightYear(f) === curYear;
+      if (range === '12m') {
+        const fMs = parseLocalDateMs(f.date);
+        if (fMs === null) return false;
+        const diffDays = Math.round((todayUtcMs - fMs) / dayMs);
+        return diffDays >= 0 && diffDays < 365;
+      }
+      return true;
+    });
+
+    const seenDestCodes = new Set(
+      scopedFlights.map(f => String(f.to || '').trim().toUpperCase()).filter(Boolean)
+    );
+
+    scopedFlights.forEach(f => {
+      flightCount += 1;
+      const fTot = flightTotalMins(f);
+
+      const destCode = String(f.to || '').trim().toUpperCase();
+      if (destCode) {
+        const ident = resolveAirportIdentity(destCode, seenDestCodes);
+        const apKey = ident.key;
+        const ap = byAirport.get(apKey) || {
+          key: apKey,
+          iata: ident.iata,
+          icao: ident.icao,
+          usedCodes: new Set(),
+          country: ident.country,
+          count: 0,
+          mins: 0,
+          ldgs: 0
+        };
+        ap.usedCodes.add(destCode);
+        ap.count += 1;
+        ap.mins += fTot;
+        if (f.ldg) ap.ldgs += 1;
+        if (!ap.country && ident.country) ap.country = ident.country;
+        byAirport.set(apKey, ap);
+
+        const countryKey = ap.country || 'Other / Unmapped';
+        const cObj = byCountry.get(countryKey) || { country: countryKey, airportKeys: new Set(), count: 0, mins: 0 };
+        cObj.count += 1;
+        cObj.mins += fTot;
+        cObj.airportKeys.add(apKey);
+        byCountry.set(countryKey, cObj);
+      }
+
+      const foName = String(f.fo || '').trim().toUpperCase();
+      if (foName) {
+        const foObj = byFo.get(foName) || { name: foName, count: 0, mins: 0 };
+        foObj.count += 1;
+        foObj.mins += fTot;
+        byFo.set(foName, foObj);
+      }
+
+      const fltNo = String(f.flightNo || '').trim().toUpperCase();
+      if (fltNo) {
+        const fnObj = byFlightNo.get(fltNo) || { flightNo: fltNo, routes: new Set(), count: 0, mins: 0 };
+        fnObj.count += 1;
+        fnObj.mins += fTot;
+        const fromCode = String(f.from || '').trim().toUpperCase();
+        if (fromCode && destCode) {
+          const fromIdent = resolveAirportIdentity(fromCode, seenDestCodes);
+          const toIdent = resolveAirportIdentity(destCode, seenDestCodes);
+          fnObj.routes.add(`${fromIdent ? fromIdent.key : fromCode}→${toIdent ? toIdent.key : destCode}`);
+        }
+        byFlightNo.set(fltNo, fnObj);
+      }
+    });
+
+    const sortAnalytics = (a, b, labelKey) => {
+      if (b.count !== a.count) return b.count - a.count;
+      if (b.mins !== a.mins) return b.mins - a.mins;
+      return String(a[labelKey] || '').localeCompare(String(b[labelKey] || ''));
+    };
+
+    const airportList = Array.from(byAirport.values())
+      .map(ap => ({ ...ap, code: formatAirportAnalyticsLabel(ap) }))
+      .sort((a, b) => sortAnalytics(a, b, 'code'));
+
+    const labelByKey = new Map(airportList.map(ap => [ap.key, ap.code]));
+
+    return {
+      airports: airportList,
+      countries: Array.from(byCountry.values())
+        .map(c => ({
+          country: c.country,
+          airports: Array.from(c.airportKeys).map(k => labelByKey.get(k) || k).sort(),
+          count: c.count,
+          mins: c.mins
+        }))
+        .sort((a, b) => sortAnalytics(a, b, 'country')),
+      fos: Array.from(byFo.values()).sort((a, b) => sortAnalytics(a, b, 'name')),
+      flightNos: Array.from(byFlightNo.values())
+        .map(fn => ({
+          flightNo: fn.flightNo,
+          routes: Array.from(fn.routes).sort(),
+          count: fn.count,
+          mins: fn.mins
+        }))
+        .sort((a, b) => sortAnalytics(a, b, 'flightNo')),
+      flightCount,
+      rangeLabel: getAnalyticsRangeLabel(range)
+    };
+  }
+
+  function buildTotalsAnalyticsHTML() {
+    lastFlightAnalytics = computeFlightAnalytics(analyticsRange);
+    const { airports: allAirports, countries: allCountries, fos: allFos, flightNos: allFlightNos, flightCount, rangeLabel } = lastFlightAnalytics;
+    const flightCountLabel = n => `${n} ${n === 1 ? 'flight' : 'flights'}`;
+
+    const topAirportsRows = allAirports.slice(0, 5).map((a, i) => {
+      const metaParts = [];
+      if (a.country) metaParts.push(esc(a.country));
+      metaParts.push(fmtMinsZero(a.mins));
+      if (a.ldgs > 0) metaParts.push(`${a.ldgs} LDG`);
+      return `
+        <div class="type-row">
+          <div class="analytics-left">
+            <span class="analytics-rank">${i + 1}</span>
+            <div>
+              <div class="type-name">${esc(a.code)}</div>
+              <div class="type-meta">${metaParts.join(' &bull; ')}</div>
+            </div>
+          </div>
+          <div class="type-hrs">${flightCountLabel(a.count)}</div>
+        </div>
+      `;
+    }).join('');
+
+    const topCountriesRows = allCountries.slice(0, 5).map((c, i) => {
+      const apPreview = c.airports.length > 5
+        ? `${c.airports.slice(0, 5).join(', ')} +${c.airports.length - 5}`
+        : c.airports.join(', ');
+      return `
+        <div class="type-row">
+          <div class="analytics-left">
+            <span class="analytics-rank">${i + 1}</span>
+            <div>
+              <div class="type-name">${esc(c.country)}</div>
+              <div class="type-meta">${esc(apPreview)} &bull; ${fmtMinsZero(c.mins)}</div>
+            </div>
+          </div>
+          <div class="type-hrs">${flightCountLabel(c.count)}</div>
+        </div>
+      `;
+    }).join('');
+
+    const topFosRows = allFos.slice(0, 5).map((fo, i) => `
+      <div class="type-row">
+        <div class="analytics-left">
+          <span class="analytics-rank">${i + 1}</span>
+          <div>
+            <div class="type-name">${esc(fo.name)}</div>
+            <div class="type-meta">${fmtMinsZero(fo.mins)} flown together</div>
+          </div>
+        </div>
+        <div class="type-hrs">${flightCountLabel(fo.count)}</div>
+      </div>
+    `).join('');
+
+    const topFlightNosRows = allFlightNos.slice(0, 5).map((fn, i) => {
+      const routePreview = fn.routes.length > 2
+        ? `${fn.routes.slice(0, 2).join(', ')} +${fn.routes.length - 2}`
+        : fn.routes.join(', ');
+      const metaParts = [];
+      if (routePreview) metaParts.push(esc(routePreview));
+      metaParts.push(fmtMinsZero(fn.mins));
+      return `
+        <div class="type-row">
+          <div class="analytics-left">
+            <span class="analytics-rank">${i + 1}</span>
+            <div>
+              <div class="type-name">${esc(fn.flightNo)}</div>
+              <div class="type-meta">${metaParts.join(' &bull; ')}</div>
+            </div>
+          </div>
+          <div class="type-hrs">${flightCountLabel(fn.count)}</div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="form-section-title" style="margin-top:16px;">
+        <span>Flight Analytics</span>
+        ${renderAnalyticsRangeToggle()}
+      </div>
+      <div style="font-size:0.72rem; color:var(--muted); margin:-4px 0 8px;">${esc(rangeLabel)} &bull; ${flightCountLabel(flightCount)}</div>
+
+      <div class="form-section-title" style="margin-top:8px;">
+        <span>Top 5 Airports Flown To</span>
+        ${allAirports.length > 0 ? `<button type="button" class="btn-outline btn-xs" onclick="openAnalyticsDetails('airports')">Details (${allAirports.length})</button>` : ''}
+      </div>
+      <div>${topAirportsRows || `<div style="font-size:0.8rem; color:var(--muted); text-align:center; padding:10px;">No destination airports logged for ${esc(rangeLabel)}.</div>`}</div>
+
+      <div class="form-section-title">
+        <span>Top 5 Countries Flown To</span>
+        ${allCountries.length > 0 ? `<button type="button" class="btn-outline btn-xs" onclick="openAnalyticsDetails('countries')">Details (${allCountries.length})</button>` : ''}
+      </div>
+      <div>${topCountriesRows || `<div style="font-size:0.8rem; color:var(--muted); text-align:center; padding:10px;">No destination countries logged for ${esc(rangeLabel)}.</div>`}</div>
+
+      <div class="form-section-title">
+        <span>Top 5 Flight Numbers</span>
+        ${allFlightNos.length > 0 ? `<button type="button" class="btn-outline btn-xs" onclick="openAnalyticsDetails('flightNos')">Details (${allFlightNos.length})</button>` : ''}
+      </div>
+      <div>${topFlightNosRows || `<div style="font-size:0.8rem; color:var(--muted); text-align:center; padding:10px;">No flight numbers logged for ${esc(rangeLabel)}.</div>`}</div>
+
+      <div class="form-section-title">
+        <span>Top 5 FOs Flown With</span>
+        ${allFos.length > 0 ? `<button type="button" class="btn-outline btn-xs" onclick="openAnalyticsDetails('fos')">Details (${allFos.length})</button>` : ''}
+      </div>
+      <div>${topFosRows || `<div style="font-size:0.8rem; color:var(--muted); text-align:center; padding:10px;">No First Officers logged for ${esc(rangeLabel)}.</div>`}</div>
+    `;
+  }
+
+  function setAnalyticsRange(range) {
+    analyticsRange = (range === 'ytd' || range === '12m') ? range : 'all';
+    const sectionEl = document.getElementById('totals-analytics-section');
+    if (sectionEl) {
+      sectionEl.innerHTML = buildTotalsAnalyticsHTML();
+    } else {
+      lastFlightAnalytics = computeFlightAnalytics(analyticsRange);
+    }
+    const detailsModal = document.getElementById('analytics-modal');
+    if (detailsModal && detailsModal.classList.contains('open') && activeAnalyticsCategory) {
+      openAnalyticsDetails(activeAnalyticsCategory);
+    }
+  }
+
   function openTotalsModal() {
     const bf = sanitizeBF(openingBF);
     const cum = { ...bf };
@@ -3052,10 +3340,6 @@
     Object.entries(typeBF).forEach(([tKey, bfMins]) => {
       byType.set(tKey, { bf: bfMins, count: 0, logged: 0, day: 0, ngt: 0, total: bfMins });
     });
-
-    const byAirport = new Map();
-    const byCountry = new Map();
-    const byFo = new Map();
 
     flights.forEach(f => {
       const fDP1 = Number(f.dayP1) || 0;
@@ -3104,46 +3388,7 @@
       prev.ngt += fNgt;
       prev.total = prev.bf + prev.logged;
       byType.set(tKey, prev);
-
-      const destCode = String(f.to || '').trim().toUpperCase();
-      if (destCode) {
-        const country = resolveAirportCountry(destCode);
-        const ap = byAirport.get(destCode) || { code: destCode, country, count: 0, mins: 0, ldgs: 0 };
-        ap.count += 1;
-        ap.mins += fTot;
-        if (f.ldg) ap.ldgs += 1;
-        if (!ap.country && country) ap.country = country;
-        byAirport.set(destCode, ap);
-
-        const countryKey = country || 'Other / Unmapped';
-        const cObj = byCountry.get(countryKey) || { country: countryKey, airports: new Set(), count: 0, mins: 0 };
-        cObj.count += 1;
-        cObj.mins += fTot;
-        cObj.airports.add(destCode);
-        byCountry.set(countryKey, cObj);
-      }
-
-      const foName = String(f.fo || '').trim().toUpperCase();
-      if (foName) {
-        const foObj = byFo.get(foName) || { name: foName, count: 0, mins: 0 };
-        foObj.count += 1;
-        foObj.mins += fTot;
-        byFo.set(foName, foObj);
-      }
     });
-
-    const sortAnalytics = (a, b, labelKey) => {
-      if (b.count !== a.count) return b.count - a.count;
-      if (b.mins !== a.mins) return b.mins - a.mins;
-      return String(a[labelKey] || '').localeCompare(String(b[labelKey] || ''));
-    };
-
-    const allAirports = Array.from(byAirport.values()).sort((a, b) => sortAnalytics(a, b, 'code'));
-    const allCountries = Array.from(byCountry.values())
-      .map(c => ({ ...c, airports: Array.from(c.airports).sort() }))
-      .sort((a, b) => sortAnalytics(a, b, 'country'));
-    const allFos = Array.from(byFo.values()).sort((a, b) => sortAnalytics(a, b, 'name'));
-    lastFlightAnalytics = { airports: allAirports, countries: allCountries, fos: allFos };
 
     const totalDay = cum.dP1 + cum.dP2 + cum.dDual;
     const totalNgt = cum.nP1 + cum.nP2 + cum.nDual;
@@ -3197,56 +3442,7 @@
       ? `<div class="form-section-title">Key Expiry Dates</div><div>${expiryRows}</div>`
       : '';
 
-    const flightCountLabel = n => `${n} ${n === 1 ? 'flight' : 'flights'}`;
-    const topAirportsRows = allAirports.slice(0, 5).map((a, i) => {
-      const metaParts = [];
-      if (a.country) metaParts.push(esc(a.country));
-      metaParts.push(fmtMinsZero(a.mins));
-      if (a.ldgs > 0) metaParts.push(`${a.ldgs} LDG`);
-      return `
-        <div class="type-row">
-          <div class="analytics-left">
-            <span class="analytics-rank">${i + 1}</span>
-            <div>
-              <div class="type-name">${esc(a.code)}</div>
-              <div class="type-meta">${metaParts.join(' &bull; ')}</div>
-            </div>
-          </div>
-          <div class="type-hrs">${flightCountLabel(a.count)}</div>
-        </div>
-      `;
-    }).join('');
-
-    const topCountriesRows = allCountries.slice(0, 5).map((c, i) => {
-      const apPreview = c.airports.length > 5
-        ? `${c.airports.slice(0, 5).join(', ')} +${c.airports.length - 5}`
-        : c.airports.join(', ');
-      return `
-        <div class="type-row">
-          <div class="analytics-left">
-            <span class="analytics-rank">${i + 1}</span>
-            <div>
-              <div class="type-name">${esc(c.country)}</div>
-              <div class="type-meta">${esc(apPreview)} &bull; ${fmtMinsZero(c.mins)}</div>
-            </div>
-          </div>
-          <div class="type-hrs">${flightCountLabel(c.count)}</div>
-        </div>
-      `;
-    }).join('');
-
-    const topFosRows = allFos.slice(0, 5).map((fo, i) => `
-      <div class="type-row">
-        <div class="analytics-left">
-          <span class="analytics-rank">${i + 1}</span>
-          <div>
-            <div class="type-name">${esc(fo.name)}</div>
-            <div class="type-meta">${fmtMinsZero(fo.mins)} flown together</div>
-          </div>
-        </div>
-        <div class="type-hrs">${flightCountLabel(fo.count)}</div>
-      </div>
-    `).join('');
+    const analyticsHTML = buildTotalsAnalyticsHTML();
 
     document.getElementById('totals-modal-body').innerHTML = `
       <div class="totals-hero">
@@ -3309,23 +3505,7 @@
       ${hasTypeBF ? '<div style="font-size:0.72rem; color:var(--muted); margin:-4px 0 8px;">Includes Opening Type B/F (separate from Grand Total &amp; CAP 407 Print).</div>' : ''}
       <div>${typeRows || '<div style="font-size:0.8rem; color:var(--muted); text-align:center; padding:10px;">No aircraft type hours yet.</div>'}</div>
 
-      <div class="form-section-title">
-        <span>Top 5 Airports Flown To</span>
-        ${allAirports.length > 0 ? `<button type="button" class="btn-outline btn-xs" onclick="openAnalyticsDetails('airports')">Details (${allAirports.length})</button>` : ''}
-      </div>
-      <div>${topAirportsRows || '<div style="font-size:0.8rem; color:var(--muted); text-align:center; padding:10px;">No destination airports logged yet.</div>'}</div>
-
-      <div class="form-section-title">
-        <span>Top 5 Countries Flown To</span>
-        ${allCountries.length > 0 ? `<button type="button" class="btn-outline btn-xs" onclick="openAnalyticsDetails('countries')">Details (${allCountries.length})</button>` : ''}
-      </div>
-      <div>${topCountriesRows || '<div style="font-size:0.8rem; color:var(--muted); text-align:center; padding:10px;">No destination countries logged yet.</div>'}</div>
-
-      <div class="form-section-title">
-        <span>Top 5 FOs Flown With</span>
-        ${allFos.length > 0 ? `<button type="button" class="btn-outline btn-xs" onclick="openAnalyticsDetails('fos')">Details (${allFos.length})</button>` : ''}
-      </div>
-      <div>${topFosRows || '<div style="font-size:0.8rem; color:var(--muted); text-align:center; padding:10px;">No First Officers logged yet.</div>'}</div>
+      <div id="totals-analytics-section">${analyticsHTML}</div>
     `;
 
     document.getElementById('totals-modal').classList.add('open');
@@ -3336,9 +3516,11 @@
   }
 
   function openAnalyticsDetails(category) {
+    activeAnalyticsCategory = category;
     const titleEl = document.getElementById('analytics-modal-title');
     const bodyEl = document.getElementById('analytics-modal-body');
     const flightCountLabel = n => `${n} ${n === 1 ? 'flight' : 'flights'}`;
+    const rangeLabel = lastFlightAnalytics.rangeLabel || getAnalyticsRangeLabel(analyticsRange);
     let rowsHTML = '';
     let summaryText = '';
 
@@ -3346,7 +3528,7 @@
       const list = lastFlightAnalytics.airports || [];
       titleEl.textContent = `All Airports Flown To (${list.length})`;
       const totalVisits = list.reduce((acc, a) => acc + a.count, 0);
-      summaryText = `${list.length} unique ${list.length === 1 ? 'airport' : 'airports'} across ${flightCountLabel(totalVisits)}`;
+      summaryText = `${rangeLabel} \u2022 ${list.length} unique ${list.length === 1 ? 'airport' : 'airports'} across ${flightCountLabel(totalVisits)}`;
       rowsHTML = list.map((a, i) => {
         const metaParts = [];
         if (a.country) metaParts.push(esc(a.country));
@@ -3369,7 +3551,7 @@
       const list = lastFlightAnalytics.countries || [];
       titleEl.textContent = `All Countries Flown To (${list.length})`;
       const totalVisits = list.reduce((acc, c) => acc + c.count, 0);
-      summaryText = `${list.length} ${list.length === 1 ? 'country' : 'countries'} across ${flightCountLabel(totalVisits)}`;
+      summaryText = `${rangeLabel} \u2022 ${list.length} ${list.length === 1 ? 'country' : 'countries'} across ${flightCountLabel(totalVisits)}`;
       rowsHTML = list.map((c, i) => `
         <div class="type-row">
           <div class="analytics-left">
@@ -3382,11 +3564,33 @@
           <div class="type-hrs">${flightCountLabel(c.count)}</div>
         </div>
       `).join('');
+    } else if (category === 'flightNos') {
+      const list = lastFlightAnalytics.flightNos || [];
+      titleEl.textContent = `All Flight Numbers (${list.length})`;
+      const totalWithFlt = list.reduce((acc, fn) => acc + fn.count, 0);
+      summaryText = `${rangeLabel} \u2022 ${list.length} unique flight ${list.length === 1 ? 'number' : 'numbers'} across ${flightCountLabel(totalWithFlt)}`;
+      rowsHTML = list.map((fn, i) => {
+        const metaParts = [];
+        if (fn.routes.length > 0) metaParts.push(esc(fn.routes.join(', ')));
+        metaParts.push(fmtMinsZero(fn.mins));
+        return `
+          <div class="type-row">
+            <div class="analytics-left">
+              <span class="analytics-rank">${i + 1}</span>
+              <div>
+                <div class="type-name">${esc(fn.flightNo)}</div>
+                <div class="type-meta">${metaParts.join(' &bull; ')}</div>
+              </div>
+            </div>
+            <div class="type-hrs">${flightCountLabel(fn.count)}</div>
+          </div>
+        `;
+      }).join('');
     } else if (category === 'fos') {
       const list = lastFlightAnalytics.fos || [];
       titleEl.textContent = `All FOs Flown With (${list.length})`;
       const totalWithFo = list.reduce((acc, fo) => acc + fo.count, 0);
-      summaryText = `${list.length} First ${list.length === 1 ? 'Officer' : 'Officers'} across ${flightCountLabel(totalWithFo)}`;
+      summaryText = `${rangeLabel} \u2022 ${list.length} First ${list.length === 1 ? 'Officer' : 'Officers'} across ${flightCountLabel(totalWithFo)}`;
       rowsHTML = list.map((fo, i) => `
         <div class="type-row">
           <div class="analytics-left">
@@ -3402,13 +3606,17 @@
     }
 
     bodyEl.innerHTML = `
-      <div style="font-size:0.78rem; color:var(--muted); margin-bottom:10px; font-weight:600;">${esc(summaryText)}</div>
-      <div>${rowsHTML || '<div style="font-size:0.8rem; color:var(--muted); text-align:center; padding:16px;">No data yet.</div>'}</div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <div style="font-size:0.78rem; color:var(--muted); font-weight:600;">${esc(summaryText)}</div>
+        ${renderAnalyticsRangeToggle()}
+      </div>
+      <div>${rowsHTML || `<div style="font-size:0.8rem; color:var(--muted); text-align:center; padding:16px;">No data for ${esc(rangeLabel)}.</div>`}</div>
     `;
     document.getElementById('analytics-modal').classList.add('open');
   }
 
   function closeAnalyticsDetails() {
+    activeAnalyticsCategory = null;
     document.getElementById('analytics-modal').classList.remove('open');
   }
 
