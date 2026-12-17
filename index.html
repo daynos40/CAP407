@@ -1010,8 +1010,8 @@
       </label>
     </div>
     <div style="display:flex; gap:8px; margin-top:8px;">
-      <button type="button" class="btn-outline" style="flex:1;" onclick="pullFromCloud(true)">Two-Way Sync Now</button>
-      <button type="button" class="btn-outline" style="flex:1;" onclick="pushToCloud(true)">Force Push Local &rarr; Cloud</button>
+      <button type="button" class="btn-outline" style="flex:1;" onclick="confirmTwoWaySync()">Two-Way Sync Now</button>
+      <button type="button" class="btn-outline" style="flex:1;" onclick="confirmForcePush()">Force Push Local &rarr; Cloud</button>
     </div>
     <div style="display:flex; gap:8px; margin-top:6px;">
       <button type="button" class="btn-outline btn-xs" style="flex:1; padding:6px 8px;" onclick="copySyncConfig()">Copy Sync Setup (Transfer Device)</button>
@@ -1805,7 +1805,7 @@
 
   function cleanDuplicateRemarks() {
     let cleanedCount = 0;
-    flights = flights.map(f => {
+    const updatedFlights = flights.map(f => {
       const cleanRem = stripRedundantRemarkPrefix(f.remarks, f.flightNo, f.fo);
       if (cleanRem !== (f.remarks || '')) {
         cleanedCount++;
@@ -1814,6 +1814,10 @@
       return f;
     });
     if (cleanedCount > 0) {
+      if (!confirm(`Found duplicate Flight # / FO text in ${cleanedCount} flight record(s).\n\nClean those remarks and sync to Cloud?`)) {
+        return;
+      }
+      flights = updatedFlights;
       persist(true);
       alert(`Cleaned duplicate text from ${cleanedCount} flight record(s) and synced.`);
     } else {
@@ -1889,6 +1893,34 @@
       localChanged,
       cloudNeedsUpdate
     };
+  }
+
+  function confirmTwoWaySync() {
+    if (!syncCfg.url || !syncCfg.token) {
+      alert('Save your Google Apps Script Web App URL and Sync Password first.');
+      return;
+    }
+    if (!confirm('Run Two-Way Sync now?\n\nThis merges flights, simulator sessions, and newer settings between this device and your Google Sheet.')) {
+      return;
+    }
+    pullFromCloud(true);
+  }
+
+  function confirmForcePush() {
+    if (!syncCfg.url || !syncCfg.token) {
+      alert('Save your Google Apps Script Web App URL and Sync Password first.');
+      return;
+    }
+    const simCount = Array.isArray(pilot.simEntries) ? pilot.simEntries.length : 0;
+    const emptyWarn = flights.length === 0
+      ? '\n\n⚠️ WARNING: This device currently has 0 flights logged! Pushing will overwrite your Google Sheet with 0 flights.'
+      : '';
+    const msg = `Force Push Local → Cloud?\n\nThis will OVERWRITE your Google Sheet with this device's data (${flights.length} flights, ${simCount} simulator sessions).${emptyWarn}\n\nContinue?`;
+    if (!confirm(msg)) return;
+    if (flights.length === 0 && !confirm('Final confirmation: are you sure you want to overwrite your Google Sheet with 0 flights?')) {
+      return;
+    }
+    pushToCloud(true);
   }
 
   function buildSanitizedPilotPayload() {
@@ -3219,6 +3251,13 @@
   function deleteSimEntry() {
     const id = document.getElementById('sim-id').value;
     if (id) {
+      const existing = (pilot.simEntries || []).find(x => x.id === id);
+      const desc = existing
+        ? `${existing.simType || 'Simulator'} on ${existing.date || 'unknown date'} (${fmtMinsZero(existing.time)})`
+        : 'this simulator session';
+      if (!confirm(`Delete ${desc}?\n\nThis will also remove it from Cloud Sync.`)) {
+        return;
+      }
       const delSet = new Set((pilot.deletedSimIds || []).map(String));
       delSet.add(id);
       pilot.deletedSimIds = Array.from(delSet);
@@ -4000,7 +4039,16 @@
 
   function deleteFlight() {
     const id = document.getElementById('f-id').value;
-    if (id) deletedIds.add(id);
+    if (id) {
+      const existing = flights.find(x => x.id === id);
+      const desc = existing
+        ? `${existing.from || '???'} → ${existing.to || '???'} on ${existing.date || 'unknown date'}`
+        : 'this flight entry';
+      if (!confirm(`Delete ${desc}?\n\nThis will also remove it from Cloud Sync.`)) {
+        return;
+      }
+      deletedIds.add(id);
+    }
     flights = flights.filter(x => x.id !== id);
     persist(true);
     closeFlightModal();
@@ -4193,8 +4241,17 @@
         alert('Invalid Sync Setup code. Expected both Web App URL and Sync Password.');
         return;
       }
-      document.getElementById('s-syncUrl').value = String(parsed.url).trim();
-      document.getElementById('s-syncToken').value = String(parsed.token).trim();
+      const curUrl = document.getElementById('s-syncUrl').value.trim();
+      const curToken = document.getElementById('s-syncToken').value.trim();
+      const newUrl = String(parsed.url).trim();
+      const newToken = String(parsed.token).trim();
+      if ((curUrl || curToken) && (curUrl !== newUrl || curToken !== newToken)) {
+        if (!confirm('Replace your existing Web App URL and Sync Password with the pasted Sync Setup?')) {
+          return;
+        }
+      }
+      document.getElementById('s-syncUrl').value = newUrl;
+      document.getElementById('s-syncToken').value = newToken;
       alert('Sync URL & Password filled in! Tap "Save Settings & Sync" below to connect and pull your logbook.');
     } catch {
       alert('Could not read Sync Setup code. Make sure you copied the full CAP407SYNC:... string.');
@@ -4634,6 +4691,10 @@
           return;
         }
 
+        if (!confirm(`Merge CSV "${file.name}"?\n\nFound ${imported.length} valid flight row(s). Merge into your logbook (${flights.length} existing flights) and sync to Cloud?`)) {
+          return;
+        }
+
         const beforeCount = flights.length;
         const { merged } = mergeFlightArrays(flights, imported, deletedIds);
         flights = merged;
@@ -4666,6 +4727,11 @@
         const data = JSON.parse(ev.target.result);
         if (!Array.isArray(data.flights)) {
           alert('Invalid backup file: no flights array found.');
+          return;
+        }
+
+        const backupSimCount = (data.pilot && Array.isArray(data.pilot.simEntries)) ? data.pilot.simEntries.length : 0;
+        if (!confirm(`Merge JSON backup "${file.name}"?\n\nContains ${data.flights.length} flight(s) and ${backupSimCount} simulator session(s). Merge into your logbook and sync to Cloud?`)) {
           return;
         }
 
