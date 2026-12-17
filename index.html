@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="CAP 407 Log" />
   <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="512x512" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="apple-touch-icon.png" />
   <title>UK CAA CAP 407 Pilot Logbook</title>
@@ -78,6 +79,9 @@
     body.dark .expiry-badge.ok { background: #052e16; color: #86efac; }
     body.dark .expiry-badge.warn { background: #451a03; color: #fcd34d; }
     body.dark .expiry-badge.danger { background: #450a0a; color: #fca5a5; }
+    body.dark .offline-status-bar { background: #0f172a; border-color: #263550; color: #94a3b8; }
+    body.dark .offline-status-bar.ok { background: #052e16; border-color: #166534; color: #86efac; }
+    body.dark .offline-status-bar.warn { background: #451a03; border-color: #92400e; color: #fcd34d; }
     body.dark .filter-clear-btn:hover { background: #1e293b; color: #f8fafc; }
     body.dark #lock-banner,
     body.dark #sim-lock-banner { background: #451a03 !important; color: #fcd34d !important; }
@@ -352,6 +356,29 @@
     .expiry-badge.ok { background: #dcfce7; color: #166534; }
     .expiry-badge.warn { background: #fef3c7; color: #92400e; }
     .expiry-badge.danger { background: #fee2e2; color: #b91c1c; }
+    .offline-status-bar {
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .offline-status-bar.ok { background: #dcfce7; border-color: #86efac; color: #166534; }
+    .offline-status-bar.warn { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+    .ldg-options-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
     .print-option-list {
       display: flex;
       flex-direction: column;
@@ -490,7 +517,8 @@
       align-items: center;
       cursor: pointer;
     }
-    .flight-route { font-weight: 700; font-size: 1rem; display: flex; align-items: center; gap: 6px; }
+    .flight-route { font-weight: 700; font-size: 1rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .flag-emoji { font-size: 0.96em; line-height: 1; margin-right: 2px; }
     .flight-meta { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
     .flight-hours { font-weight: 800; font-size: 1.1rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
     .flight-subhours { font-size: 0.72rem; color: var(--muted); font-weight: 600; text-align: right; white-space: nowrap; }
@@ -703,10 +731,7 @@
     <div class="sync-status" id="sync-status">Local only (configure sync in Settings)</div>
   </div>
   <div class="header-actions">
-    <label class="btn-success" title="Scan Log" style="display:inline-flex; align-items:center; cursor:pointer; border-radius:8px; padding:8px 11px; font-size:0.82rem; font-weight:600; color:#fff;">
-      Scan
-      <input type="file" id="scan-file-input" accept="image/*" style="display:none;" onchange="handleLogScan(event)" />
-    </label>
+    <button class="btn-primary" id="btn-add-primary" onclick="openPrimaryAddModal()">+ Flight</button>
     <button class="btn-secondary btn-icon" id="btn-sync" onclick="pullFromCloud(true)" title="Sync" aria-label="Sync">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
@@ -728,7 +753,10 @@
         <rect x="6" y="14" width="12" height="8" />
       </svg>
     </button>
-    <button class="btn-primary" id="btn-add-primary" onclick="openPrimaryAddModal()">+ Flight</button>
+    <label class="btn-success" title="Scan Log" style="display:inline-flex; align-items:center; cursor:pointer; border-radius:8px; padding:8px 11px; font-size:0.82rem; font-weight:600; color:#fff;">
+      Scan
+      <input type="file" id="scan-file-input" accept="image/*" style="display:none;" onchange="handleLogScan(event)" />
+    </label>
   </div>
 </header>
 
@@ -912,6 +940,7 @@
 
       <div class="form-section-title">4. Night Flying (HH:MM — auto-deducts from Day)</div>
       <div class="quick-pills" id="night-pills">
+        <button type="button" class="btn-outline" onclick="autoSplitDayNight()">Auto Day/Night</button>
         <button type="button" class="btn-outline" onclick="setAllNight()">All Night</button>
         <button type="button" class="btn-outline" onclick="setAllDay()">All Day</button>
       </div>
@@ -940,14 +969,21 @@
       <label style="margin-top:8px;">Other Remarks / Certification
         <input type="text" id="f-remarks" placeholder="ILS RWY 09, Line Check, etc." />
       </label>
-      <label class="checkbox-row" style="margin-top:10px;">
-        <input type="checkbox" id="f-ldg" />
-        <span>I did the landing <span style="font-weight:500; color:var(--muted);">(optional &mdash; prints <strong>LDG</strong> in Remarks)</span></span>
-      </label>
+      <div class="ldg-options-row">
+        <label class="checkbox-row" style="margin:0;">
+          <input type="checkbox" id="f-ldg" onchange="syncLdgNightVisibility()" />
+          <span>I did the landing <span style="font-weight:500; color:var(--muted);">(optional &mdash; prints <strong>LDG</strong>)</span></span>
+        </label>
+        <label class="checkbox-row" id="f-ldg-night-wrap" style="margin:0; display:none;">
+          <input type="checkbox" id="f-ldg-night" />
+          <span>Night LDG</span>
+        </label>
+      </div>
 
-      <div style="margin-top:14px; padding-top:10px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+      <div style="margin-top:14px; padding-top:10px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="f-locked" onchange="toggleFormLock()" /> Lock Flight Entry</label>
-        <div style="display:flex; gap:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+          <button type="button" class="btn-outline" id="btn-return-leg" style="display:none;" onclick="logReturnLeg()">+ Return Leg</button>
           <button type="button" class="btn-danger" id="btn-delete" style="display:none;" onclick="deleteFlight()">Delete</button>
           <button type="submit" class="btn-primary">Save Flight</button>
         </div>
@@ -977,6 +1013,11 @@
       <button type="button" class="btn-outline" style="flex:1;" onclick="pullFromCloud(true)">Two-Way Sync Now</button>
       <button type="button" class="btn-outline" style="flex:1;" onclick="pushToCloud(true)">Force Push Local &rarr; Cloud</button>
     </div>
+    <div style="display:flex; gap:8px; margin-top:6px;">
+      <button type="button" class="btn-outline btn-xs" style="flex:1; padding:6px 8px;" onclick="copySyncConfig()">Copy Sync Setup (Transfer Device)</button>
+      <button type="button" class="btn-outline btn-xs" style="flex:1; padding:6px 8px;" onclick="pasteSyncConfig()">Paste Sync Setup</button>
+    </div>
+    <div id="offline-ready-status" class="offline-status-bar">Checking offline cache status...</div>
 
     <div class="form-section-title">Pilot Licence &amp; Print Paper Size</div>
     <div class="form-grid">
@@ -1201,6 +1242,7 @@
   const SYNC_KEY = 'cap407_sync_cfg_v1';
   const DELETED_KEY = 'cap407_deleted_ids_v1';
   const THEME_KEY = 'cap407_theme_v1';
+  const PENDING_SYNC_KEY = 'cap407_pending_sync_v1';
 
   const defaultBF = { dP1: 0, dP2: 0, dDual: 0, nP1: 0, nP2: 0, nDual: 0, ifr: 0, spo: 0, other: 0 };
 
@@ -1234,7 +1276,26 @@
     YYZ: [43.6777, -79.6248], CYYZ: [43.6777, -79.6248],
     YUL: [45.4706, -73.7408], CYUL: [45.4706, -73.7408],
     LHR: [51.4700, -0.4543],  EGLL: [51.4700, -0.4543],
-    LGW: [51.1537, -0.1821],  EGKK: [51.1537, -0.1821]
+    LGW: [51.1537, -0.1821],  EGKK: [51.1537, -0.1821],
+    SXM: [18.0410, -63.1089], TNCM: [18.0410, -63.1089],
+    SKB: [17.3112, -62.7187], TKPK: [17.3112, -62.7187],
+    DOM: [15.5470, -61.3000], TDPD: [15.5470, -61.3000],
+    BON: [12.1310, -68.2685], TNCB: [12.1310, -68.2685],
+    PBM: [5.4528, -55.1878],  SMJP: [5.4528, -55.1878],
+    SLU: [14.0202, -60.9929], TLPC: [14.0202, -60.9929],
+    OGL: [6.8063, -58.1058],  SYEC: [6.8063, -58.1058],
+    GCM: [19.2928, -81.3577], MWCR: [19.2928, -81.3577],
+    PUJ: [18.5674, -68.3634], MDPC: [18.5674, -68.3634],
+    STT: [18.3373, -64.9734], TIST: [18.3373, -64.9734],
+    EIS: [18.4448, -64.5430], TUPJ: [18.4448, -64.5430],
+    BDA: [32.3640, -64.6787], TXKF: [32.3640, -64.6787],
+    TPA: [27.9755, -82.5332], KTPA: [27.9755, -82.5332],
+    BOS: [42.3656, -71.0096], KBOS: [42.3656, -71.0096],
+    ORD: [41.9742, -87.9073], KORD: [41.9742, -87.9073],
+    DFW: [32.8998, -97.0403], KDFW: [32.8998, -97.0403],
+    BOG: [4.7016, -74.1469],  SKBO: [4.7016, -74.1469],
+    PTY: [9.0714, -79.3835],  MPTO: [9.0714, -79.3835],
+    CCS: [10.6012, -66.9913], SVMI: [10.6012, -66.9913]
   };
 
   // Canonical [IATA, ICAO, Country] directory for Flight Analytics (merges 3-letter IATA & 4-letter ICAO)
@@ -1410,6 +1471,42 @@
       return used.sort((a, b) => a.length - b.length || a.localeCompare(b)).join(' / ');
     }
     return used[0] || ap.key;
+  }
+
+  const COUNTRY_ISO = {
+    'Trinidad & Tobago': 'TT', 'Barbados': 'BB', 'Guyana': 'GY', 'Suriname': 'SR',
+    'French Guiana': 'GF', 'Martinique': 'MQ', 'Guadeloupe': 'GP', 'St. Barthélemy': 'BL',
+    'Saint Martin': 'MF', 'St. Vincent & the Grenadines': 'VC', 'Grenada': 'GD',
+    'Saint Lucia': 'LC', 'Antigua & Barbuda': 'AG', 'St. Kitts & Nevis': 'KN',
+    'Dominica': 'DM', 'Montserrat': 'MS', 'Anguilla': 'AI', 'British Virgin Islands': 'VG',
+    'US Virgin Islands': 'VI', 'Curaçao': 'CW', 'Aruba': 'AW', 'Bonaire': 'BQ',
+    'Sint Maarten': 'SX', 'Sint Eustatius': 'BQ', 'Saba': 'BQ', 'Jamaica': 'JM',
+    'Bahamas': 'BS', 'Cuba': 'CU', 'Dominican Republic': 'DO', 'Puerto Rico': 'PR',
+    'Haiti': 'HT', 'Cayman Islands': 'KY', 'Turks & Caicos': 'TC', 'Bermuda': 'BM',
+    'United States': 'US', 'Canada': 'CA', 'United Kingdom': 'GB', 'Ireland': 'IE',
+    'Netherlands': 'NL', 'France': 'FR', 'Germany': 'DE', 'Spain': 'ES', 'Portugal': 'PT',
+    'Italy': 'IT', 'Switzerland': 'CH', 'Belgium': 'BE', 'Austria': 'AT', 'Denmark': 'DK',
+    'Norway': 'NO', 'Sweden': 'SE', 'Greece': 'GR', 'Turkey': 'TR', 'Venezuela': 'VE',
+    'Colombia': 'CO', 'Panama': 'PA', 'Costa Rica': 'CR', 'Belize': 'BZ', 'Guatemala': 'GT',
+    'El Salvador': 'SV', 'Mexico': 'MX', 'Peru': 'PE', 'Ecuador': 'EC', 'Brazil': 'BR',
+    'Argentina': 'AR', 'Chile': 'CL', 'Uruguay': 'UY', 'United Arab Emirates': 'AE',
+    'Qatar': 'QA', 'South Africa': 'ZA', 'Nigeria': 'NG', 'Ghana': 'GH', 'Kenya': 'KE',
+    'Egypt': 'EG', 'Singapore': 'SG', 'Hong Kong': 'HK', 'Japan': 'JP', 'South Korea': 'KR',
+    'Australia': 'AU', 'New Zealand': 'NZ', 'India': 'IN'
+  };
+
+  function isoToFlag(iso) {
+    if (!iso || !/^[A-Z]{2}$/.test(iso)) return '';
+    return String.fromCodePoint(0x1F1E6 + iso.charCodeAt(0) - 65, 0x1F1E6 + iso.charCodeAt(1) - 65);
+  }
+
+  function countryFlagHTML(countryName) {
+    const flag = isoToFlag(COUNTRY_ISO[countryName]);
+    return flag ? `<span class="flag-emoji" aria-hidden="true">${flag}</span>` : '';
+  }
+
+  function airportFlagHTML(rawCode) {
+    return countryFlagHTML(resolveAirportCountry(rawCode));
   }
 
   function toSafeMins(val) {
@@ -1597,6 +1694,7 @@
       fo,
       remarks: String(f.remarks || '').trim(),
       ldg: !!f.ldg,
+      ldgNight: !!(f.ldg && f.ldgNight),
       locked: !!f.locked
     };
   }
@@ -1652,6 +1750,28 @@
 
   let isPushingToCloud = false;
   let pendingCloudPush = false;
+
+  function hasPendingSync() {
+    return localStorage.getItem(PENDING_SYNC_KEY) === '1';
+  }
+
+  function setPendingSync(flag) {
+    if (flag) localStorage.setItem(PENDING_SYNC_KEY, '1');
+    else localStorage.removeItem(PENDING_SYNC_KEY);
+  }
+
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+    if (typeof AbortController === 'undefined') {
+      return fetch(url, options);
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   let regLookup = {};
   let currentBlockMins = 0;
@@ -1788,6 +1908,11 @@
       if (manual) alert('Enter your Google Apps Script Web App URL and Sync Password first.');
       return;
     }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setPendingSync(true);
+      setSyncStatus('Offline — saved locally (will sync when online)', 'err');
+      return;
+    }
     if (isPushingToCloud) {
       pendingCloudPush = true;
       return;
@@ -1795,7 +1920,7 @@
     isPushingToCloud = true;
     setSyncStatus('Syncing to Google Sheet...', 'busy');
     try {
-      const res = await fetch(syncCfg.url, {
+      const res = await fetchWithTimeout(syncCfg.url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
@@ -1807,16 +1932,19 @@
             deletedIds: Array.from(deletedIds)
           }
         })
-      });
+      }, 15000);
       const json = await res.json();
       if (json.ok) {
+        setPendingSync(false);
         const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         setSyncStatus(`Synced to Cloud (${timeStr})`, 'ok');
       } else {
+        setPendingSync(true);
         setSyncStatus(`Sync error: ${json.error || 'Failed'}`, 'err');
       }
     } catch (err) {
-      setSyncStatus('Offline — saved locally', 'err');
+      setPendingSync(true);
+      setSyncStatus('Offline — saved locally (will sync when online)', 'err');
     } finally {
       isPushingToCloud = false;
       if (pendingCloudPush) {
@@ -1832,10 +1960,19 @@
       if (manual) openSettings();
       return;
     }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setSyncStatus(
+        hasPendingSync()
+          ? 'Offline — saved locally (will sync when online)'
+          : 'Offline — showing local copy',
+        'err'
+      );
+      return;
+    }
     setSyncStatus('Merging with Google Sheet...', 'busy');
     try {
       const url = `${syncCfg.url}?token=${encodeURIComponent(syncCfg.token)}`;
-      const res = await fetch(url);
+      const res = await fetchWithTimeout(url, {}, 15000);
       const json = await res.json();
       if (json.error) {
         setSyncStatus(`Sync error: ${json.error}`, 'err');
@@ -1979,14 +2116,20 @@
       renderList();
       renderSimList();
 
-      if (cloudNeedsUpdate || simCloudNeedsUpdate || settingsCloudNeedsUpdate || deletedIds.size > remoteDeleted.length) {
+      if (cloudNeedsUpdate || simCloudNeedsUpdate || settingsCloudNeedsUpdate || hasPendingSync() || deletedIds.size > remoteDeleted.length) {
         await pushToCloud(false);
       } else {
+        setPendingSync(false);
         const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         setSyncStatus(`Synced & Merged (${timeStr})`, 'ok');
       }
     } catch (err) {
-      setSyncStatus('Offline — showing local copy', 'err');
+      setSyncStatus(
+        hasPendingSync()
+          ? 'Offline — saved locally (will sync when online)'
+          : 'Offline — showing local copy',
+        'err'
+      );
     }
   }
 
@@ -2176,6 +2319,10 @@
     if (!syncCfg.url || !syncCfg.token) {
       alert('Configure your Google Apps Script Web App URL and Sync Password in Settings first.');
       openSettings();
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      alert('Photo scanning requires an internet connection. You can still log flights and simulator sessions manually offline.');
       return;
     }
 
@@ -2509,6 +2656,63 @@
     document.getElementById(`f-day${role}`).value = fmtMins(total);
   }
 
+  function lookupAirportCoord(rawCode) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) return null;
+    if (AIRPORT_COORDS[code]) return AIRPORT_COORDS[code];
+    const ident = resolveAirportIdentity(code);
+    if (ident) {
+      if (ident.iata && AIRPORT_COORDS[ident.iata]) return AIRPORT_COORDS[ident.iata];
+      if (ident.icao && AIRPORT_COORDS[ident.icao]) return AIRPORT_COORDS[ident.icao];
+    }
+    return null;
+  }
+
+  function autoSplitDayNight() {
+    const dateStr = String(document.getElementById('f-date').value || '').trim();
+    const fromCode = String(document.getElementById('f-from').value || '').trim().toUpperCase();
+    const toCode = String(document.getElementById('f-to').value || '').trim().toUpperCase();
+    const timesEl = document.getElementById('f-times');
+    const parsed = parseTimesRange(timesEl.value);
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      alert('Enter a valid flight Date first.');
+      return;
+    }
+    if (!parsed || parsed.durationMins <= 0) {
+      alert('Enter valid Dep–Arr UTC times (e.g. 17:30-19:15) first.');
+      timesEl.focus();
+      return;
+    }
+    timesEl.value = parsed.formatted;
+
+    const depCoord = lookupAirportCoord(fromCode);
+    const arrCoord = lookupAirportCoord(toCode);
+    if (!depCoord || !arrCoord) {
+      const missing = [];
+      if (!depCoord) missing.push(fromCode || 'From');
+      if (!arrCoord) missing.push(toCode || 'To');
+      alert(`Solar Day/Night coordinates not found for: ${missing.join(', ')}. Enter Day/Night manually or use All Day / All Night.`);
+      return;
+    }
+
+    const split = computeSolarDayNight(dateStr, parsed.formatted, depCoord, arrCoord);
+    if (!split) {
+      alert('Could not compute Day/Night split for these times.');
+      return;
+    }
+
+    currentBlockMins = parsed.durationMins;
+    document.getElementById('block-duration-badge').textContent = `Block: ${fmtMinsZero(currentBlockMins)}`;
+
+    const role = getActiveRole();
+    ['dayP1','dayP2','dayDual','ngtP1','ngtP2','ngtDual'].forEach(id => {
+      document.getElementById(`f-${id}`).value = '';
+    });
+    document.getElementById(`f-day${role}`).value = fmtMins(split.day);
+    document.getElementById(`f-ngt${role}`).value = fmtMins(split.night);
+  }
+
   let themePref = localStorage.getItem(THEME_KEY) || 'auto';
   const darkMediaQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
@@ -2785,12 +2989,14 @@
       const n = (Number(f.ngtP1)||0) + (Number(f.ngtP2)||0) + (Number(f.ngtDual)||0);
       const fltPrefix = f.flightNo ? `${esc(f.flightNo)} &bull; ` : '';
       const foSuffix = f.fo ? ` &bull; ${esc(f.fo)}` : '';
+      const fromFlag = airportFlagHTML(f.from);
+      const toFlag = airportFlagHTML(f.to);
       return `
       <div class="flight-card" onclick="openFlightModal('${f.id}')">
         <div>
           <div class="flight-route">
-            ${fltPrefix}${esc(f.from)} &rarr; ${esc(f.to)}
-            ${f.ldg ? '<span class="badge-ldg">LDG</span>' : ''}
+            ${fltPrefix}<span>${fromFlag}${esc(f.from)}</span> &rarr; <span>${toFlag}${esc(f.to)}</span>
+            ${f.ldg ? `<span class="badge-ldg">${f.ldgNight ? 'NGT LDG' : 'LDG'}</span>` : ''}
             ${f.locked ? '<span class="badge-lock">LOCKED</span>' : ''}
           </div>
           <div class="flight-meta">${esc(f.date)} &bull; ${esc(f.type)} (${esc(f.reg)}) &bull; Cmdr: ${esc(f.commander)} [${esc(f.capacity)}]${foSuffix}</div>
@@ -3217,7 +3423,7 @@
           <div class="analytics-left">
             <span class="analytics-rank">${i + 1}</span>
             <div>
-              <div class="type-name">${esc(a.code)}</div>
+              <div class="type-name">${countryFlagHTML(a.country)}${esc(a.code)}</div>
               <div class="type-meta">${metaParts.join(' &bull; ')}</div>
             </div>
           </div>
@@ -3235,7 +3441,7 @@
           <div class="analytics-left">
             <span class="analytics-rank">${i + 1}</span>
             <div>
-              <div class="type-name">${esc(c.country)}</div>
+              <div class="type-name">${countryFlagHTML(c.country)}${esc(c.country)}</div>
               <div class="type-meta">${esc(apPreview)} &bull; ${fmtMinsZero(c.mins)}</div>
             </div>
           </div>
@@ -3334,7 +3540,7 @@
     const curYear = String(now.getFullYear());
     const dayMs = 86400000;
 
-    let d28 = 0, d90 = 0, d90Day = 0, d90Ngt = 0, d90Ldg = 0, d365 = 0, ytd = 0;
+    let d28 = 0, d90 = 0, d90Day = 0, d90Ngt = 0, d90Ldg = 0, d90NgtLdg = 0, anyLdgLogged = false, d365 = 0, ytd = 0;
     const typeBF = sanitizeTypeBF(pilot.typeBF);
     const byType = new Map();
     Object.entries(typeBF).forEach(([tKey, bfMins]) => {
@@ -3365,6 +3571,7 @@
       const fDay = fDP1 + fDP2 + fDDual;
       const fNgt = fNP1 + fNP2 + fNDual;
       const fTot = fDay + fNgt + fOther;
+      if (f.ldg) anyLdgLogged = true;
 
       const fMs = parseLocalDateMs(f.date);
       if (fMs !== null) {
@@ -3374,7 +3581,10 @@
           d90 += fTot;
           d90Day += fDay;
           d90Ngt += fNgt;
-          if (f.ldg) d90Ldg += 1;
+          if (f.ldg) {
+            d90Ldg += 1;
+            if (f.ldgNight) d90NgtLdg += 1;
+          }
         }
         if (diffDays >= 0 && diffDays < 365) d365 += fTot;
       }
@@ -3466,7 +3676,22 @@
             <span class="ftl-title">Last 90 Days</span>
             <span class="ftl-val">${fmtMinsZero(d90)}</span>
           </div>
-          <div class="ftl-sub">Day ${fmtMinsZero(d90Day)} / Night ${fmtMinsZero(d90Ngt)}${d90Ldg > 0 ? ` &bull; ${d90Ldg} LDG` : ''}</div>
+          <div class="ftl-sub">Day ${fmtMinsZero(d90Day)} / Night ${fmtMinsZero(d90Ngt)}</div>
+          <div style="margin-top:6px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            ${(() => {
+              if (d90Ldg >= 3) {
+                return `<span class="expiry-badge ok">Current &bull; ${d90Ldg} LDG</span>`;
+              }
+              if (d90Ldg > 0) {
+                return `<span class="expiry-badge warn">${d90Ldg}/3 LDG (90d)</span>`;
+              }
+              if (anyLdgLogged) {
+                return `<span class="expiry-badge danger">0/3 LDG (90d)</span>`;
+              }
+              return `<span style="font-size:0.7rem; color:var(--muted); font-weight:600;">0/3 LDG (90d currency)</span>`;
+            })()}
+            ${d90NgtLdg > 0 ? `<span class="expiry-badge ${d90NgtLdg >= 1 ? 'ok' : 'warn'}">${d90NgtLdg} Night LDG</span>` : ''}
+          </div>
         </div>
         <div class="ftl-card">
           <div class="ftl-card-top">
@@ -3539,7 +3764,7 @@
             <div class="analytics-left">
               <span class="analytics-rank">${i + 1}</span>
               <div>
-                <div class="type-name">${esc(a.code)}</div>
+                <div class="type-name">${countryFlagHTML(a.country)}${esc(a.code)}</div>
                 <div class="type-meta">${metaParts.join(' &bull; ')}</div>
               </div>
             </div>
@@ -3557,7 +3782,7 @@
           <div class="analytics-left">
             <span class="analytics-rank">${i + 1}</span>
             <div>
-              <div class="type-name">${esc(c.country)}</div>
+              <div class="type-name">${countryFlagHTML(c.country)}${esc(c.country)}</div>
               <div class="type-meta">${esc(c.airports.join(', '))} &bull; ${fmtMinsZero(c.mins)}</div>
             </div>
           </div>
@@ -3624,6 +3849,38 @@
     return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   }
 
+  function syncLdgNightVisibility() {
+    const ldgChecked = document.getElementById('f-ldg').checked;
+    const wrap = document.getElementById('f-ldg-night-wrap');
+    const ngtEl = document.getElementById('f-ldg-night');
+    if (wrap) wrap.style.display = ldgChecked ? 'flex' : 'none';
+    if (!ldgChecked && ngtEl) ngtEl.checked = false;
+  }
+
+  function logReturnLeg() {
+    const prevDate = document.getElementById('f-date').value;
+    const prevReg = document.getElementById('f-reg').value;
+    const prevType = document.getElementById('f-type').value;
+    const prevCmdr = document.getElementById('f-commander').value;
+    const prevCap = document.getElementById('f-capacity').value;
+    const prevFrom = document.getElementById('f-from').value;
+    const prevTo = document.getElementById('f-to').value;
+    const prevFo = document.getElementById('f-fo').value;
+
+    openFlightModal(null);
+    if (prevDate) document.getElementById('f-date').value = prevDate;
+    if (prevReg) document.getElementById('f-reg').value = prevReg;
+    if (prevType) document.getElementById('f-type').value = prevType;
+    if (prevCmdr) document.getElementById('f-commander').value = prevCmdr;
+    if (prevCap) document.getElementById('f-capacity').value = prevCap;
+    document.getElementById('f-from').value = prevTo || '';
+    document.getElementById('f-to').value = prevFrom || '';
+    if (prevFo) document.getElementById('f-fo').value = prevFo;
+    document.getElementById('modal-title').textContent = 'New Return Leg';
+    const timesEl = document.getElementById('f-times');
+    if (timesEl) timesEl.focus();
+  }
+
   function openFlightModal(id = null) {
     const form = document.getElementById('flight-form');
     form.reset();
@@ -3631,6 +3888,8 @@
     document.getElementById('f-id').value = id || '';
     document.getElementById('modal-title').textContent = id ? 'Flight Details' : 'New Flight';
     document.getElementById('btn-delete').style.display = id ? 'inline-block' : 'none';
+    const retBtn = document.getElementById('btn-return-leg');
+    if (retBtn) retBtn.style.display = id ? 'inline-block' : 'none';
 
     if (id) {
       const f = flights.find(x => x.id === id);
@@ -3656,6 +3915,7 @@
         document.getElementById('f-fo').value = f.fo || '';
         document.getElementById('f-remarks').value = stripRedundantRemarkPrefix(f.remarks, f.flightNo, f.fo);
         document.getElementById('f-ldg').checked = !!f.ldg;
+        document.getElementById('f-ldg-night').checked = !!(f.ldg && f.ldgNight);
         document.getElementById('f-locked').checked = !!f.locked;
 
         const parsed = parseTimesRange(f.times);
@@ -3673,6 +3933,7 @@
       }
     }
 
+    syncLdgNightVisibility();
     toggleFormLock();
     document.getElementById('flight-modal').classList.add('open');
   }
@@ -3719,6 +3980,7 @@
       fo,
       remarks: stripRedundantRemarkPrefix(document.getElementById('f-remarks').value, flightNo, fo),
       ldg: document.getElementById('f-ldg').checked,
+      ldgNight: document.getElementById('f-ldg').checked && document.getElementById('f-ldg-night').checked,
       locked: document.getElementById('f-locked').checked
     });
 
@@ -3844,6 +4106,101 @@
     return sanitizeExpiries(items);
   }
 
+  async function updateOfflineBadge() {
+    const el = document.getElementById('offline-ready-status');
+    if (!el) return;
+    if (!('serviceWorker' in navigator)) {
+      el.className = 'offline-status-bar';
+      el.textContent = 'Offline caching is not supported by this browser.';
+      return;
+    }
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+      el.className = 'offline-status-bar';
+      el.textContent = 'Local file mode — Offline caching activates on HTTPS (GitHub Pages).';
+      return;
+    }
+    try {
+      let cached = false;
+      if (typeof caches !== 'undefined') {
+        const keys = await caches.keys();
+        for (const k of keys) {
+          if (k.startsWith('cap407-offline-')) {
+            const c = await caches.open(k);
+            if (await c.match('./index.html') || await c.match('./')) {
+              cached = true;
+              break;
+            }
+          }
+        }
+      }
+      const swActive = !!(navigator.serviceWorker.controller || (swRegistration && swRegistration.active));
+      if (cached && swActive) {
+        el.className = 'offline-status-bar ok';
+        el.textContent = 'Offline Ready ✓ — Cached on this device (works in Airplane Mode)';
+      } else if (cached || swRegistration) {
+        el.className = 'offline-status-bar warn';
+        el.textContent = 'Offline Cache Installed — Reopen once to activate offline mode';
+      } else {
+        el.className = 'offline-status-bar warn';
+        el.textContent = 'Preparing Offline Cache... Stay online for a moment';
+      }
+    } catch {
+      el.className = 'offline-status-bar';
+      el.textContent = 'Offline status unavailable.';
+    }
+  }
+
+  async function copySyncConfig() {
+    const url = document.getElementById('s-syncUrl').value.trim() || syncCfg.url || '';
+    const token = document.getElementById('s-syncToken').value.trim() || syncCfg.token || '';
+    if (!url || !token) {
+      alert('Enter your Google Apps Script Web App URL and Sync Password first.');
+      return;
+    }
+    const jsonStr = JSON.stringify({ url, token });
+    const encoded = 'CAP407SYNC:' + btoa(unescape(encodeURIComponent(jsonStr)));
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(encoded);
+        alert('Sync setup code copied! Paste it into Settings on your iPhone, Android tablet, or new phone.');
+        return;
+      }
+    } catch {}
+    prompt('Copy this Sync Setup code to transfer to another device:', encoded);
+  }
+
+  async function pasteSyncConfig() {
+    let raw = '';
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        raw = await navigator.clipboard.readText();
+      }
+    } catch {}
+    if (!raw || (!raw.trim().startsWith('CAP407SYNC:') && !raw.trim().startsWith('{'))) {
+      raw = prompt('Paste your CAP407SYNC setup code here:') || '';
+    }
+    raw = raw.trim();
+    if (!raw) return;
+    try {
+      let parsed;
+      if (raw.startsWith('CAP407SYNC:')) {
+        const b64 = raw.slice('CAP407SYNC:'.length).trim();
+        parsed = JSON.parse(decodeURIComponent(escape(atob(b64))));
+      } else {
+        parsed = JSON.parse(raw);
+      }
+      if (!parsed || !parsed.url || !parsed.token) {
+        alert('Invalid Sync Setup code. Expected both Web App URL and Sync Password.');
+        return;
+      }
+      document.getElementById('s-syncUrl').value = String(parsed.url).trim();
+      document.getElementById('s-syncToken').value = String(parsed.token).trim();
+      alert('Sync URL & Password filled in! Tap "Save Settings & Sync" below to connect and pull your logbook.');
+    } catch {
+      alert('Could not read Sync Setup code. Make sure you copied the full CAP407SYNC:... string.');
+    }
+  }
+
   function openSettings() {
     const bf = sanitizeBF(openingBF);
     document.getElementById('s-syncUrl').value = syncCfg.url || '';
@@ -3864,6 +4221,7 @@
     document.getElementById('bf-sim').value = fmtMins(toSafeMins(pilot.simBF));
     renderTypeBFRows();
     renderExpiryRows();
+    updateOfflineBadge();
     document.getElementById('settings-modal').classList.add('open');
   }
 
@@ -4063,7 +4421,7 @@
         fmtMinsZero(f.other),
         f.flightNo || '',
         f.fo || '',
-        f.ldg ? 'LDG' : '',
+        f.ldg ? (f.ldgNight ? 'NGT LDG' : 'LDG') : '',
         stripRedundantRemarkPrefix(f.remarks, f.flightNo, f.fo)
       ].map(csvEscape);
       lines.push(row.join(','));
@@ -4239,7 +4597,8 @@
           const fn = get(idx.flightNo).toUpperCase();
           const foName = get(idx.fo).toUpperCase();
           const ldgRaw = get(idx.ldg).toLowerCase();
-          const didLdg = ['ldg', 'yes', 'true', '1', 'y'].includes(ldgRaw);
+          const didLdgNight = ldgRaw.includes('ngt') || ldgRaw.includes('night');
+          const didLdg = didLdgNight || ['ldg', 'yes', 'true', '1', 'y'].includes(ldgRaw);
 
           imported.push(sanitizeFlight({
             id: generateId(),
@@ -4265,6 +4624,7 @@
             fo: foName,
             remarks: stripRedundantRemarkPrefix(get(idx.remarks), fn, foName),
             ldg: didLdg,
+            ldgNight: didLdgNight,
             locked: false
           }));
         }
@@ -4701,6 +5061,23 @@
     setTimeout(() => window.print(), 60);
   }
 
+  let swRegistration = null;
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js', { scope: './' })
+        .then(reg => {
+          swRegistration = reg;
+          updateOfflineBadge();
+          reg.addEventListener('updatefound', () => {
+            const nw = reg.installing;
+            if (nw) nw.addEventListener('statechange', () => updateOfflineBadge());
+          });
+        })
+        .catch(() => updateOfflineBadge());
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => updateOfflineBadge());
+  }
+
   applyTheme();
   if (darkMediaQuery && darkMediaQuery.addEventListener) {
     darkMediaQuery.addEventListener('change', () => applyTheme());
@@ -4713,7 +5090,23 @@
     pullFromCloud(false);
   }
   window.addEventListener('online', () => {
+    if (swRegistration) swRegistration.update().catch(() => {});
     if (syncCfg.url && syncCfg.token) pullFromCloud(false);
+  });
+  window.addEventListener('offline', () => {
+    if (syncCfg.url && syncCfg.token) {
+      setSyncStatus(
+        hasPendingSync()
+          ? 'Offline — saved locally (will sync when online)'
+          : 'Offline — showing local copy',
+        'err'
+      );
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && navigator.onLine && swRegistration) {
+      swRegistration.update().catch(() => {});
+    }
   });
 </script>
 </body>

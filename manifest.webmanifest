@@ -1,0 +1,20 @@
+{
+  "name": "UK CAA CAP 407 Pilot Logbook",
+  "short_name": "CAP 407 Log",
+  "description": "Offline-capable UK CAA CAP 407 Pilot Logbook with Cloud Sync, FTL breakdown, Flight Analytics, and Simulator log.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
