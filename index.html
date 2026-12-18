@@ -2338,6 +2338,27 @@
     const typeVal = String(raw.type || '').trim().toUpperCase() || (knownReg ? knownReg.type : '');
     const capVal = (knownReg && knownReg.capacity) ? knownReg.capacity : 'P1';
 
+    // PF column on Crew Flight & Duty Time Sheet: 01 / 1 = Captain (self) landing, 02 / 2 = FO landing
+    const pfRaw = String(raw.pf ?? raw.PF ?? raw.pilotFlying ?? '').trim();
+    const pfDigits = pfRaw.replace(/\D+/g, '').replace(/^0+/, '');
+    const didLdg = (pfDigits === '1') || (raw.ldg === true);
+    let didLdgNight = false;
+    if (didLdg) {
+      if (typeof raw.ldgNight === 'boolean') {
+        didLdgNight = raw.ldgNight;
+      } else if (arrCoord && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        const tm = formattedTimes.match(/^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/);
+        if (tm && trueBlockMins > 0) {
+          const [y, mo, d] = dateStr.split('-').map(Number);
+          const startUtc = Date.UTC(y, mo - 1, d, parseInt(tm[1], 10), parseInt(tm[2], 10), 0);
+          const arrUtc = startUtc + trueBlockMins * 60000;
+          didLdgNight = isCivilNightUTC(arrUtc, arrCoord[0], arrCoord[1]);
+        }
+      } else if (ngtMins > 0 && dayMins === 0) {
+        didLdgNight = true;
+      }
+    }
+
     return {
       selected: true,
       date: dateStr,
@@ -2356,7 +2377,10 @@
       autoCorrectedDayNight,
       notices,
       fo: String(raw.fo || '').trim().toUpperCase(),
-      remarks: String(raw.remarks || '').trim()
+      remarks: String(raw.remarks || '').trim(),
+      pf: pfRaw,
+      ldg: didLdg,
+      ldgNight: didLdgNight
     };
   }
 
@@ -2528,6 +2552,16 @@
           <label>Night (${r.capacity}) <input type="text" class="compact hhmm" value="${fmtMinsZero(r.ngtMins)}" onchange="updateScannedField(${i}, 'night', this.value)" /></label>
           <label>Remarks <input type="text" class="compact" value="${esc(r.remarks)}" onchange="updateScannedField(${i}, 'remarks', this.value)" /></label>
         </div>
+        <div class="ldg-options-row" style="margin-top:8px;">
+          <label class="checkbox-row" style="margin:0; font-size:0.78rem;">
+            <input type="checkbox" ${r.ldg ? 'checked' : ''} onchange="updateScannedField(${i}, 'ldg', this.checked)" />
+            <span>I did the landing (LDG)${r.pf ? ` <span style="color:var(--muted); font-weight:500;">(PF ${esc(r.pf)})</span>` : ''}</span>
+          </label>
+          ${r.ldg ? `<label class="checkbox-row" style="margin:0; font-size:0.78rem;">
+            <input type="checkbox" ${r.ldgNight ? 'checked' : ''} onchange="updateScannedField(${i}, 'ldgNight', this.checked)" />
+            <span>Night LDG</span>
+          </label>` : ''}
+        </div>
         ${revertBtn}
       </div>`;
     }).join('');
@@ -2547,7 +2581,12 @@
     if (!r) return;
     if (field === 'day') r.dayMins = parseMins(val);
     else if (field === 'night') r.ngtMins = parseMins(val);
-    else if (field === 'times') {
+    else if (field === 'ldg') {
+      r.ldg = !!val;
+      if (!r.ldg) r.ldgNight = false;
+    } else if (field === 'ldgNight') {
+      r.ldgNight = !!(r.ldg && val);
+    } else if (field === 'times') {
       const parsed = parseTimesRange(val);
       r.times = parsed ? parsed.formatted : val.trim();
       r.trueBlockMins = parsed ? parsed.durationMins : 0;
@@ -2592,7 +2631,8 @@
         flightNo: r.flightNo,
         fo: r.fo,
         remarks: stripRedundantRemarkPrefix(r.remarks, r.flightNo, r.fo),
-        ldg: false,
+        ldg: !!r.ldg,
+        ldgNight: !!(r.ldg && r.ldgNight),
         locked: false
       });
     });
