@@ -883,8 +883,9 @@
     </div>
     <div id="scan-summary" style="font-size:0.82rem; color:var(--muted); margin-bottom:12px;"></div>
     <div id="scan-rows-container"></div>
-    <div id="scan-actions" style="display:none; justify-content:flex-end; align-items:center; margin-top:14px; padding-top:10px; border-top:1px solid var(--border); gap:8px;">
-      <button type="button" class="btn-primary" onclick="commitScannedFlights()">Import Selected Flights</button>
+    <div id="scan-actions" style="display:none; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-top:14px; padding-top:10px; border-top:1px solid var(--border); gap:8px;">
+      <button type="button" class="btn-outline" id="btn-save-scan-photo" style="display:none;" onclick="saveScannedPhoto()">Save Photo to Library</button>
+      <button type="button" class="btn-primary" id="btn-import-scan" onclick="commitScannedFlights()">Import Selected Flights</button>
     </div>
   </div>
 </div>
@@ -1776,6 +1777,8 @@
   let regLookup = {};
   let currentBlockMins = 0;
   let scannedCandidates = [];
+  let lastScannedPhotoFile = null;
+  let lastScanDriveSaved = false;
   let homeTab = 'flights';
   let homeViewFilter = 'last10';
   let homeSearchQuery = '';
@@ -2343,6 +2346,58 @@
     };
   }
 
+  function buildScanPhotoFileName() {
+    const firstDate = scannedCandidates.find(r => r && /^\d{4}-\d{2}-\d{2}$/.test(r.date))?.date
+      || new Date().toISOString().split('T')[0];
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+    const mime = (lastScannedPhotoFile && lastScannedPhotoFile.type) || 'image/jpeg';
+    const ext = mime.includes('png') ? 'png' : (mime.includes('webp') ? 'webp' : 'jpg');
+    return `CAP407_DutySheet_${firstDate}_${hhmm}.${ext}`;
+  }
+
+  async function saveScannedPhoto() {
+    if (!lastScannedPhotoFile) {
+      alert('No scanned photo is available to save.');
+      return;
+    }
+    const fileName = buildScanPhotoFileName();
+    const mime = lastScannedPhotoFile.type || 'image/jpeg';
+    let shareFile = lastScannedPhotoFile;
+    try {
+      shareFile = new File([lastScannedPhotoFile], fileName, { type: mime });
+    } catch {}
+
+    try {
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [shareFile] })) {
+        await navigator.share({
+          files: [shareFile],
+          title: 'CAP 407 Duty Sheet Photo'
+        });
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+
+    // Fallback for desktop or browsers without native file share
+    const url = URL.createObjectURL(shareFile);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  function showScanPhotoOnlyAction() {
+    const actionsEl = document.getElementById('scan-actions');
+    const saveBtn = document.getElementById('btn-save-scan-photo');
+    const importBtn = document.getElementById('btn-import-scan');
+    if (saveBtn) saveBtn.style.display = lastScannedPhotoFile ? 'inline-block' : 'none';
+    if (importBtn) importBtn.style.display = 'none';
+    if (actionsEl) actionsEl.style.display = lastScannedPhotoFile ? 'flex' : 'none';
+  }
+
   async function handleLogScan(e) {
     const file = e.target.files[0];
     e.target.value = '';
@@ -2358,9 +2413,13 @@
       return;
     }
 
+    lastScannedPhotoFile = file;
+    lastScanDriveSaved = false;
+    scannedCandidates = [];
+
     document.getElementById('scan-summary').innerHTML = 'Reading Crew Flight &amp; Duty Time Sheet with Gemini...';
     document.getElementById('scan-rows-container').innerHTML = '<div style="text-align:center; padding:30px; color:var(--muted);">Extracting fields, checking time math, and auto-correcting Day/Night...</div>';
-    document.getElementById('scan-actions').style.display = 'none';
+    showScanPhotoOnlyAction();
     document.getElementById('scan-modal').classList.add('open');
 
     try {
@@ -2372,13 +2431,16 @@
           token: syncCfg.token,
           action: 'scan_log',
           mimeType: 'image/jpeg',
+          fileName: buildScanPhotoFileName(),
           imageBase64: base64
         })
       });
       const json = await res.json();
+      lastScanDriveSaved = !!json.driveSaved;
       if (!json.ok) {
         document.getElementById('scan-summary').innerHTML = `<span style="color:var(--danger); font-weight:700;">Scan failed: ${esc(json.error || 'Unknown error')}</span>`;
         document.getElementById('scan-rows-container').innerHTML = '';
+        showScanPhotoOnlyAction();
         return;
       }
 
@@ -2386,6 +2448,7 @@
       if (!rawList.length) {
         document.getElementById('scan-summary').innerHTML = '<span style="color:var(--warn); font-weight:700;">No flight rows detected in that photo. Try capturing the full top half of the sheet clearly.</span>';
         document.getElementById('scan-rows-container').innerHTML = '';
+        showScanPhotoOnlyAction();
         return;
       }
 
@@ -2394,16 +2457,24 @@
     } catch (err) {
       document.getElementById('scan-summary').innerHTML = `<span style="color:var(--danger); font-weight:700;">Network error while scanning: ${esc(err.message || 'Check connection')}</span>`;
       document.getElementById('scan-rows-container').innerHTML = '';
+      showScanPhotoOnlyAction();
     }
   }
 
   function renderScanReviewList() {
     const noticeCount = scannedCandidates.filter(r => r.notices.length > 0).length;
     const summaryEl = document.getElementById('scan-summary');
-    summaryEl.innerHTML = noticeCount > 0
+    const driveBadge = lastScanDriveSaved
+      ? ' <span style="color:var(--ok); font-weight:700;">&bull; Saved to Google Drive &#10003;</span>'
+      : '';
+    summaryEl.innerHTML = (noticeCount > 0
       ? `Scanned <strong>${scannedCandidates.length}</strong> flight(s). <span style="color:var(--warn); font-weight:700;">${noticeCount} row(s) had time calculation or Day/Night errors (auto-corrected below).</span>`
-      : `Scanned <strong>${scannedCandidates.length}</strong> flight(s). All block, duty, and Day/Night times verified with zero errors.`;
+      : `Scanned <strong>${scannedCandidates.length}</strong> flight(s). All block, duty, and Day/Night times verified with zero errors.`) + driveBadge;
 
+    const saveBtn = document.getElementById('btn-save-scan-photo');
+    const importBtn = document.getElementById('btn-import-scan');
+    if (saveBtn) saveBtn.style.display = lastScannedPhotoFile ? 'inline-block' : 'none';
+    if (importBtn) importBtn.style.display = 'inline-block';
     document.getElementById('scan-actions').style.display = 'flex';
     const container = document.getElementById('scan-rows-container');
 
@@ -2527,6 +2598,8 @@
   }
 
   function closeScanModal() {
+    lastScannedPhotoFile = null;
+    lastScanDriveSaved = false;
     document.getElementById('scan-modal').classList.remove('open');
   }
 
