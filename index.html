@@ -1700,8 +1700,22 @@
     };
   }
 
-  let flights = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]').map(sanitizeFlight);
-  let deletedIds = new Set(JSON.parse(localStorage.getItem(DELETED_KEY) || '[]'));
+  function safeLoadJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return (parsed !== null && parsed !== undefined) ? parsed : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  const rawFlights = safeLoadJSON(STORAGE_KEY, []);
+  let flights = Array.isArray(rawFlights) ? rawFlights.map(sanitizeFlight) : [];
+  const rawDeleted = safeLoadJSON(DELETED_KEY, []);
+  let deletedIds = new Set(Array.isArray(rawDeleted) ? rawDeleted : []);
+  const rawPilot = safeLoadJSON(PILOT_KEY, {});
   let pilot = {
     name: 'PILOT NAME',
     lic: 'LICENCE NO.',
@@ -1712,7 +1726,7 @@
     simEntries: [],
     deletedSimIds: [],
     settingsUpdatedAt: 0,
-    ...JSON.parse(localStorage.getItem(PILOT_KEY) || '{}')
+    ...(rawPilot && typeof rawPilot === 'object' ? rawPilot : {})
   };
   pilot.typeBF = sanitizeTypeBF(pilot.typeBF);
   pilot.expiries = sanitizeExpiries(pilot.expiries);
@@ -1720,8 +1734,9 @@
   pilot.simEntries = Array.isArray(pilot.simEntries) ? pilot.simEntries.map(sanitizeSimEntry) : [];
   pilot.deletedSimIds = Array.isArray(pilot.deletedSimIds) ? Array.from(new Set(pilot.deletedSimIds.map(String))) : [];
   pilot.settingsUpdatedAt = Number(pilot.settingsUpdatedAt) || 0;
-  let openingBF = sanitizeBF(JSON.parse(localStorage.getItem(BF_KEY) || '{}'));
-  let syncCfg = { url: '', token: '', ...JSON.parse(localStorage.getItem(SYNC_KEY) || '{}') };
+  let openingBF = sanitizeBF(safeLoadJSON(BF_KEY, {}));
+  const rawSyncCfg = safeLoadJSON(SYNC_KEY, {});
+  let syncCfg = { url: '', token: '', ...(rawSyncCfg && typeof rawSyncCfg === 'object' ? rawSyncCfg : {}) };
 
   function hasNonZeroBF(bf) {
     return Object.values(sanitizeBF(bf)).some(v => v > 0);
@@ -1778,7 +1793,6 @@
   let currentBlockMins = 0;
   let scannedCandidates = [];
   let lastScannedPhotoFile = null;
-  let lastScanDriveSaved = false;
   let homeTab = 'flights';
   let homeViewFilter = 'last10';
   let homeSearchQuery = '';
@@ -2414,7 +2428,6 @@
     }
 
     lastScannedPhotoFile = file;
-    lastScanDriveSaved = false;
     scannedCandidates = [];
 
     document.getElementById('scan-summary').innerHTML = 'Reading Crew Flight &amp; Duty Time Sheet with Gemini...';
@@ -2424,19 +2437,17 @@
 
     try {
       const base64 = await compressImageToBase64(file);
-      const res = await fetch(syncCfg.url, {
+      const res = await fetchWithTimeout(syncCfg.url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           token: syncCfg.token,
           action: 'scan_log',
           mimeType: 'image/jpeg',
-          fileName: buildScanPhotoFileName(),
           imageBase64: base64
         })
-      });
+      }, 45000);
       const json = await res.json();
-      lastScanDriveSaved = !!json.driveSaved;
       if (!json.ok) {
         document.getElementById('scan-summary').innerHTML = `<span style="color:var(--danger); font-weight:700;">Scan failed: ${esc(json.error || 'Unknown error')}</span>`;
         document.getElementById('scan-rows-container').innerHTML = '';
@@ -2464,12 +2475,9 @@
   function renderScanReviewList() {
     const noticeCount = scannedCandidates.filter(r => r.notices.length > 0).length;
     const summaryEl = document.getElementById('scan-summary');
-    const driveBadge = lastScanDriveSaved
-      ? ' <span style="color:var(--ok); font-weight:700;">&bull; Saved to Google Drive &#10003;</span>'
-      : '';
-    summaryEl.innerHTML = (noticeCount > 0
+    summaryEl.innerHTML = noticeCount > 0
       ? `Scanned <strong>${scannedCandidates.length}</strong> flight(s). <span style="color:var(--warn); font-weight:700;">${noticeCount} row(s) had time calculation or Day/Night errors (auto-corrected below).</span>`
-      : `Scanned <strong>${scannedCandidates.length}</strong> flight(s). All block, duty, and Day/Night times verified with zero errors.`) + driveBadge;
+      : `Scanned <strong>${scannedCandidates.length}</strong> flight(s). All block, duty, and Day/Night times verified with zero errors.`;
 
     const saveBtn = document.getElementById('btn-save-scan-photo');
     const importBtn = document.getElementById('btn-import-scan');
@@ -2599,7 +2607,6 @@
 
   function closeScanModal() {
     lastScannedPhotoFile = null;
-    lastScanDriveSaved = false;
     document.getElementById('scan-modal').classList.remove('open');
   }
 
@@ -3097,7 +3104,7 @@
       const fromFlag = airportFlagHTML(f.from);
       const toFlag = airportFlagHTML(f.to);
       return `
-      <div class="flight-card" onclick="openFlightModal('${f.id}')">
+      <div class="flight-card" onclick="openFlightModal('${esc(f.id)}')">
         <div>
           <div class="flight-route">
             ${fltPrefix}<span>${fromFlag}${esc(f.from)}</span> &rarr; <span>${toFlag}${esc(f.to)}</span>
@@ -3208,7 +3215,7 @@
       const skdBadge = s.skd ? `<span class="badge-skd">${esc(s.skd)}</span>` : '';
       const remStr = s.remarks ? ` &bull; ${esc(s.remarks)}` : '';
       return `
-      <div class="flight-card" onclick="openSimModal('${s.id}')">
+      <div class="flight-card" onclick="openSimModal('${esc(s.id)}')">
         <div>
           <div class="flight-route">
             ${esc(s.simType || 'SIM')}${codeStr}
@@ -4522,6 +4529,15 @@
     return s;
   }
 
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
   function exportCSV() {
     if (!flights.length) {
       alert('No flights logged yet to export.');
@@ -4558,10 +4574,7 @@
     });
 
     const blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `CAP407_Logbook_${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
+    downloadBlob(blob, `CAP407_Logbook_${new Date().toISOString().split('T')[0]}.csv`);
   }
 
   function exportSimCSV() {
@@ -4591,10 +4604,7 @@
     });
 
     const blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `CAP407_Simulator_${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
+    downloadBlob(blob, `CAP407_Simulator_${new Date().toISOString().split('T')[0]}.csv`);
   }
 
   function downloadCSVTemplate() {
@@ -4608,10 +4618,7 @@
     ];
     const csv = CSV_HEADERS.join(',') + '\r\n' + sample.join(',') + '\r\n';
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'CAP407_CSV_Template.csv';
-    a.click();
+    downloadBlob(blob, 'CAP407_CSV_Template.csv');
   }
 
   function parseCSVRows(text) {
@@ -4785,10 +4792,7 @@
 
   function exportJSON() {
     const blob = new Blob([JSON.stringify({ pilot, openingBF: sanitizeBF(openingBF), flights: flights.map(sanitizeFlight), deletedIds: Array.from(deletedIds) }, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `CAP407_Backup_${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
+    downloadBlob(blob, `CAP407_Backup_${new Date().toISOString().split('T')[0]}.json`);
   }
 
   function importJSON(e) {
