@@ -1,21 +1,33 @@
-const CACHE_NAME = 'cap407-offline-v1';
+const CACHE_NAME = 'cap407-offline-v2';
 const APP_SHELL = [
   './',
-  './index.html',
   './manifest.webmanifest',
   './apple-touch-icon.png'
 ];
+
+async function cleanResponse(res) {
+  if (!res || !res.redirected) return res;
+  const body = await res.arrayBuffer();
+  return new Response(body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: new Headers(res.headers)
+  });
+}
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache =>
       Promise.all(
         APP_SHELL.map(url =>
-          fetch(new Request(url, { cache: 'reload' }))
-            .then(res => {
-              if (res && res.ok) return cache.put(url, res);
+          fetch(new Request(url, { cache: 'reload', credentials: 'same-origin' }))
+            .then(async res => {
+              if (res && res.ok) {
+                const safeRes = await cleanResponse(res);
+                return cache.put(url, safeRes);
+              }
             })
-            .catch(() => cache.add(url).catch(() => {}))
+            .catch(() => {})
         )
       )
     ).then(() => self.skipWaiting())
@@ -37,18 +49,20 @@ self.addEventListener('activate', event => {
 });
 
 function fetchWithTimeout(request, ms = 4000) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('SW network timeout')), ms);
-    fetch(request)
-      .then(res => {
-        clearTimeout(timer);
-        resolve(res);
-      })
-      .catch(err => {
-        clearTimeout(timer);
-        reject(err);
-      });
-  });
+  if (typeof AbortController === 'undefined') {
+    return fetch(request);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  return fetch(request, { signal: controller.signal })
+    .then(res => {
+      clearTimeout(timer);
+      return res;
+    })
+    .catch(err => {
+      clearTimeout(timer);
+      throw err;
+    });
 }
 
 self.addEventListener('fetch', event => {
@@ -66,22 +80,19 @@ self.addEventListener('fetch', event => {
 
   if (isHtmlNav) {
     event.respondWith(
-      fetchWithTimeout(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' }), 4000)
-        .then(res => {
+      fetchWithTimeout(new Request('./', { cache: 'no-cache', credentials: 'same-origin' }), 4000)
+        .then(async res => {
           if (res && res.ok) {
-            const copy1 = res.clone();
-            const copy2 = res.clone();
-            caches.open(CACHE_NAME).then(cache => {
-              cache.put('./index.html', copy1).catch(() => {});
-              cache.put('./', copy2).catch(() => {});
-            });
+            const safeRes = await cleanResponse(res);
+            const copy = safeRes.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put('./', copy).catch(() => {}));
+            return safeRes;
           }
           return res;
         })
         .catch(() =>
-          caches.match(req, { ignoreSearch: true })
-            .then(hit => hit || caches.match('./index.html'))
-            .then(hit => hit || caches.match('./'))
+          caches.match('./')
+            .then(hit => hit || caches.match(req, { ignoreSearch: true }))
         )
     );
     return;
@@ -91,10 +102,12 @@ self.addEventListener('fetch', event => {
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then(cached => {
       const networkFetch = fetch(req)
-        .then(res => {
+        .then(async res => {
           if (res && res.ok) {
-            const copy = res.clone();
+            const safeRes = await cleanResponse(res);
+            const copy = safeRes.clone();
             caches.open(CACHE_NAME).then(cache => cache.put(req, copy).catch(() => {}));
+            return safeRes;
           }
           return res;
         })
